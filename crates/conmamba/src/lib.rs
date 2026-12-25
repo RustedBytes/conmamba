@@ -37,13 +37,16 @@
 //! # Input
 //!
 //! 16 kHz mono `f32` samples in `[-1, 1]` ([`SAMPLE_RATE`]); log-mel features are computed
-//! inside the model. Memory grows with the square of the input length (the exported Mamba
-//! scan is quadratic), so [`Transcriber`] cuts long recordings into pieces of at most 30 s
-//! at quiet points ([`Transcriber::with_max_piece_seconds`]).
+//! inside the model. Time and memory grow linearly with the input length (the Mamba scan
+//! runs in chunked form); [`Transcriber`] cuts long recordings into pieces of at most 30 s
+//! at quiet points ([`Transcriber::with_max_piece_seconds`]), so that each piece gets its
+//! own language tag.
 //!
 //! # Features
 //!
 //! - `flex` (default): pure-Rust CPU backend. `metal`, `wgpu`, `cuda`: GPU backends.
+//! - `apple-amx`: flex with matrix products on the Apple Silicon AMX coprocessor (about 2×
+//!   faster on an M2; uses gemm's experimental support for undocumented instructions).
 //! - `wav` (default): [`audio::read_wav`] and [`Transcriber::transcribe_file`].
 //! - `embedded-tokenizer` (default): [`Tokenizer::embedded`].
 //! - `serde`: `Serialize` for [`Transcript`], [`Segment`] and [`Language`].

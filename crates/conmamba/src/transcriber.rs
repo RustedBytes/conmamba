@@ -42,8 +42,8 @@ impl Transcriber {
     }
 
     /// Sets the longest piece fed to the model at once, in seconds; `None` feeds whole
-    /// inputs. The exported Mamba scan is quadratic in length, so memory grows with the
-    /// square of this value; the model card recommends pieces of up to about a minute.
+    /// inputs. Time and memory grow linearly with this value; the model card recommends
+    /// pieces of up to about a minute.
     pub fn with_max_piece_seconds(mut self, seconds: Option<f32>) -> Self {
         self.max_piece_samples = seconds.map_or(0, seconds_to_samples);
         self

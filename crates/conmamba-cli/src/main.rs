@@ -31,7 +31,7 @@ struct Args {
     #[arg(short, long, value_enum, default_value_t = Format::Text)]
     format: Format,
 
-    /// Longest piece fed to the model at once, in seconds (memory grows with its square);
+    /// Longest piece fed to the model at once, in seconds (memory grows with it);
     /// longer recordings are cut at quiet points. 0 feeds whole files.
     #[arg(long, default_value_t = 30.0)]
     max_seconds: f32,

@@ -190,6 +190,70 @@ impl LogProbs {
 mod tests {
     use super::*;
 
+    /// The chunked scan the converter puts in the generated code equals the plain recurrence
+    /// `h_t = e^{Δ_t A} h_{t-1} + Δ_t x_t B_tᵀ`, `y_t = h_t C_t + D x_t`, across chunk
+    /// boundaries and with a padded last chunk.
+    #[cfg(feature = "flex")]
+    #[test]
+    fn chunked_ssd_matches_the_recurrence() {
+        let (bs, t, h, p, n) = (2, 150, 3, 4, 5); // 150 steps: chunks of 64, 64 and 22
+        let mut seed = 0x2545_f491_u32;
+        let mut rand = |lo: f32, hi: f32| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            lo + (hi - lo) * (seed as f32 / u32::MAX as f32)
+        };
+        let mut values =
+            |len: usize, lo: f32, hi: f32| (0..len).map(|_| rand(lo, hi)).collect::<Vec<f32>>();
+        let x = values(bs * t * h * p, -1.0, 1.0);
+        let dt = values(bs * t * h, 0.0, 0.5);
+        let a = values(h, -2.0, -0.1);
+        let b = values(bs * t * n, -1.0, 1.0);
+        let c = values(bs * t * n, -1.0, 1.0);
+        let d = values(h, -1.0, 1.0);
+
+        let mut expected = vec![0f32; bs * t * h * p];
+        for bi in 0..bs {
+            for hi in 0..h {
+                let mut state = vec![0f32; p * n];
+                for ti in 0..t {
+                    let delta = dt[(bi * t + ti) * h + hi];
+                    let decay = (delta * a[hi]).exp();
+                    for pi in 0..p {
+                        let xv = x[((bi * t + ti) * h + hi) * p + pi];
+                        let mut y = d[hi] * xv;
+                        for ni in 0..n {
+                            let s = &mut state[pi * n + ni];
+                            *s = decay * *s + delta * xv * b[(bi * t + ti) * n + ni];
+                            y += *s * c[(bi * t + ti) * n + ni];
+                        }
+                        expected[((bi * t + ti) * h + hi) * p + pi] = y;
+                    }
+                }
+            }
+        }
+
+        let device = Device::flex();
+        let tensor = |v: Vec<f32>, shape: Vec<usize>| TensorData::new(v, shape);
+        let y = generated::ssd_chunked(
+            Tensor::from_data(tensor(x, vec![bs, t, h, p]), &device),
+            Tensor::from_data(tensor(dt, vec![bs, t, h]), &device),
+            Tensor::from_data(tensor(a, vec![h]), &device),
+            Tensor::from_data(tensor(b, vec![bs, t, 1, n]), &device),
+            Tensor::from_data(tensor(c, vec![bs, t, 1, n]), &device),
+            Tensor::from_data(tensor(d, vec![h, 1]), &device),
+        );
+        assert_eq!(y.dims(), [bs, t, h, p]);
+        let y = y.into_data().try_to_vec::<f32>().unwrap();
+        let max_diff = y
+            .iter()
+            .zip(&expected)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0f32, f32::max);
+        assert!(max_diff < 1e-4, "max |chunked - recurrence| = {max_diff}");
+    }
+
     #[test]
     fn best_path_takes_the_first_maximum() {
         let mut data = vec![0.0; VOCAB_SIZE * 2];

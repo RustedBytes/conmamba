@@ -17,6 +17,7 @@ path = "src/main.rs"
 [features]
 default = ["flex"]
 flex = ["conmamba/flex"]
+apple-amx = ["conmamba/apple-amx"]
 metal = ["conmamba/metal"]
 wgpu = ["conmamba/wgpu"]
 cuda = ["conmamba/cuda"]

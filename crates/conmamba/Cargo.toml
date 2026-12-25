@@ -18,6 +18,9 @@ default = ["flex", "wav", "embedded-tokenizer"]
 # Compute backends (several can be enabled; pick one at run time with a `Device`).
 # Pure-Rust CPU backend, no system dependencies.
 flex = ["burn/flex"]
+# flex on Apple Silicon: matrix products on the AMX coprocessor (gemm's experimental
+# support, undocumented instructions; macOS on M1-M3 only).
+apple-amx = ["flex", "burn/apple-amx"]
 # Apple GPUs through Metal.
 metal = ["burn/metal"]
 # Any GPU through wgpu (Vulkan, Metal, DirectX 12).

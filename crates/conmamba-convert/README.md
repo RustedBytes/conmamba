@@ -26,11 +26,22 @@ rewritten before conversion. All rewrites are exact:
 
 Because the weights are dequantised, `conmamba.bpk` holds float32 weights (430 MB, against 138 MB for the int8 ONNX).
 
+## Code rewrite
+
+The export computes each Mamba-2 layer's scan in quadratic form (a `T × T` decay matrix per head). After burn-onnx
+has generated the code, the converter replaces it, in all 6 layers, by a call to `ssd_chunked`. This is the chunked
+"SSD" algorithm of Mamba-2: dense blocks inside chunks of 64 steps and a state carried between chunks. Cost becomes
+linear in the length, about 20% faster for 30 s on CPU. The output matches the quadratic form to within 1e-4.
+`--quadratic-ssd` keeps the original; `--patch-code FILE.rs` applies the rewrite to generated code without
+converting.
+
 | Option | |
 |---|---|
 | `--out-dir DIR` | output directory (default `model`) |
 | `--embed-weights` | embed the weights in the generated code |
 | `--save-rewritten FILE` | also save the rewritten, standard-ops ONNX (e.g. to compare with ONNX Runtime) |
+| `--quadratic-ssd` | keep the exported quadratic Mamba scan |
+| `--patch-code FILE.rs` | only apply the chunked-scan rewrite to already generated code, in place |
 | `--debug-graph`, `--no-simplify`, `-v`/`-vv` | burn-onnx debugging |
 
 License: Apache-2.0. The model it converts is licensed for research use only.

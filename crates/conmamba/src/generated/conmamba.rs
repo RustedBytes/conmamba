@@ -792,10 +792,7 @@ impl Submodule2 {
         let squeeze5_out1 = transpose4_out1.squeeze_dims::<3>(&[0]);
         let squeeze6_out1 = transpose5_out1.squeeze_dims::<3>(&[0]);
         let squeeze7_out1 = transpose6_out1.squeeze_dims::<3>(&[0]);
-        let unsqueeze15_out1: Tensor<4> = clip2_out1.clone().unsqueeze_dims::<4>(&[1]);
         let constant23_out1 = self.constant23.val();
-        let mul7_out1 = clip2_out1
-            .mul((constant23_out1).unsqueeze_dims(&[0isize, 1isize]));
         let slice4_out1 = squeeze5_out1
             .clone()
             .slice(s![.., 0.. (sub4_out1 as usize), ..]);
@@ -818,13 +815,10 @@ impl Submodule2 {
         let slice11_out1 = squeeze7_out1.clone().slice(s![.., 2.., ..]);
         let slice12_out1 = squeeze7_out1.clone().slice(s![.., 1.., ..]);
         let mul8_out1 = squeeze7_out1.mul(squeeze6_out1);
-        let cumsum1_out1 = mul7_out1.cumsum(1);
         let mul9_out1 = slice10_out1.mul(slice7_out1);
         let mul10_out1 = slice11_out1.mul(slice8_out1);
         let mul11_out1 = slice12_out1.mul(slice9_out1);
         let reducesum3_out1 = { mul8_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2]) };
-        let unsqueeze16_out1: Tensor<4> = cumsum1_out1.clone().unsqueeze_dims::<4>(&[1]);
-        let unsqueeze17_out1: Tensor<4> = cumsum1_out1.unsqueeze_dims::<4>(&[2]);
         let reducesum4_out1 = { mul9_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2]) };
         let reducesum5_out1 = {
             mul10_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
@@ -832,7 +826,6 @@ impl Submodule2 {
         let reducesum6_out1 = {
             mul11_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let sub14_out1 = unsqueeze17_out1.sub(unsqueeze16_out1);
         let pad4_out1 = reducesum4_out1
             .pad(
                 [(0usize, 0usize), (3usize, 0usize)],
@@ -850,14 +843,9 @@ impl Submodule2 {
             );
         let unsqueeze18_out1: Tensor<3> = reducesum3_out1.unsqueeze_dims::<3>(&[-1]);
         let constant191_out1 = self.constant191.val();
-        let where8_out1 = constant191_out1
-            .clone()
-            .unsqueeze_dims(&[0isize, 1isize, 2isize])
-            .mask_where(unsqueeze9_out1, sub14_out1);
         let unsqueeze19_out1: Tensor<3> = pad4_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze20_out1: Tensor<3> = pad5_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze21_out1: Tensor<3> = pad6_out1.unsqueeze_dims::<3>(&[-1]);
-        let exp1_out1 = where8_out1.exp();
         let concat9_out1 = burn::tensor::Tensor::cat(
             [unsqueeze18_out1, unsqueeze21_out1, unsqueeze20_out1, unsqueeze19_out1]
                 .into(),
@@ -917,99 +905,8 @@ impl Submodule2 {
         let reshape10_out1 = sequenceat5_out1.reshape(concat7_out1);
         let reshape11_out1 = sequenceat6_out1.reshape(concat7_out1);
         let constant22_out1 = self.constant22.val();
-        let mul17_out1 = (constant22_out1)
-            .unsqueeze_dims(&[0isize, 1isize])
-            .mul(reshape9_out1.clone());
-        let shape5_out1: [i64; 1] = {
-            let axes = &reshape10_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape6_out1: [i64; 2] = {
-            let axes = &reshape10_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze25_out1: Tensor<5> = reshape10_out1.unsqueeze_dims::<5>(&[3]);
-        let shape7_out1: [i64; 1] = {
-            let axes = &reshape11_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape8_out1: [i64; 2] = {
-            let axes = &reshape11_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze26_out1: Tensor<5> = reshape11_out1.unsqueeze_dims::<5>(&[3]);
         let constant180_out1: [i64; 1] = [-1i64];
-        let concat10_out1: [i64; 4usize] = [
-            &shape6_out1[..],
-            &constant180_out1[..],
-            &shape5_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand14_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze25_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze25_out1.expand(shape)
-        };
-        let concat11_out1: [i64; 4usize] = [
-            &shape8_out1[..],
-            &constant180_out1[..],
-            &shape7_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand15_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze26_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze26_out1.expand(shape)
-        };
-        let reshape12_out1 = expand14_out1.reshape(concat10_out1);
-        let reshape13_out1 = expand15_out1.reshape(concat11_out1);
-        let einsum1_out1: Tensor<4> = Tensor::einsum(
-            "bthn,bshn->btsh",
-            [reshape12_out1.into(), reshape13_out1.into()],
-        );
-        let mul18_out1 = einsum1_out1.mul(exp1_out1);
-        let mul19_out1 = mul18_out1.mul(unsqueeze15_out1);
-        let einsum2_out1: Tensor<4> = Tensor::einsum(
-            "btsh,bshp->bthp",
-            [mul19_out1.into(), reshape9_out1.into()],
-        );
-        let add13_out1 = einsum2_out1.add(mul17_out1);
+        let add13_out1 = ssd_chunked(reshape9_out1, clip2_out1, constant23_out1, reshape11_out1, reshape10_out1, constant22_out1);
         let reshape14_out1 = add13_out1.reshape(concat2_out1);
         let mul20_out1 = reshape14_out1.mul(mul5_out1);
         let reshape15_out1 = mul20_out1.reshape(concat3_out1);
@@ -1343,10 +1240,7 @@ impl Submodule3 {
         let squeeze8_out1 = transpose10_out1.squeeze_dims::<3>(&[0]);
         let squeeze9_out1 = transpose11_out1.squeeze_dims::<3>(&[0]);
         let squeeze10_out1 = transpose12_out1.squeeze_dims::<3>(&[0]);
-        let unsqueeze27_out1: Tensor<4> = clip3_out1.clone().unsqueeze_dims::<4>(&[1]);
         let constant73_out1 = self.constant73.val();
-        let mul30_out1 = clip3_out1
-            .mul((constant73_out1).unsqueeze_dims(&[0isize, 1isize]));
         let slice20_out1 = squeeze8_out1
             .clone()
             .slice(s![.., 0.. (sub4_out1 as usize), ..]);
@@ -1369,15 +1263,12 @@ impl Submodule3 {
         let slice27_out1 = squeeze10_out1.clone().slice(s![.., 2.., ..]);
         let slice28_out1 = squeeze10_out1.clone().slice(s![.., 1.., ..]);
         let mul31_out1 = squeeze10_out1.mul(squeeze9_out1);
-        let cumsum2_out1 = mul30_out1.cumsum(1);
         let mul32_out1 = slice26_out1.mul(slice23_out1);
         let mul33_out1 = slice27_out1.mul(slice24_out1);
         let mul34_out1 = slice28_out1.mul(slice25_out1);
         let reducesum7_out1 = {
             mul31_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let unsqueeze28_out1: Tensor<4> = cumsum2_out1.clone().unsqueeze_dims::<4>(&[1]);
-        let unsqueeze29_out1: Tensor<4> = cumsum2_out1.unsqueeze_dims::<4>(&[2]);
         let reducesum8_out1 = {
             mul32_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
@@ -1387,7 +1278,6 @@ impl Submodule3 {
         let reducesum10_out1 = {
             mul34_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let sub15_out1 = unsqueeze29_out1.sub(unsqueeze28_out1);
         let pad12_out1 = reducesum8_out1
             .pad(
                 [(0usize, 0usize), (3usize, 0usize)],
@@ -1404,13 +1294,9 @@ impl Submodule3 {
                 burn::tensor::ops::PadMode::Constant(f32::NEG_INFINITY),
             );
         let unsqueeze30_out1: Tensor<3> = reducesum7_out1.unsqueeze_dims::<3>(&[-1]);
-        let where13_out1 = constant191_out1
-            .unsqueeze_dims(&[0isize, 1isize, 2isize])
-            .mask_where(unsqueeze9_out1, sub15_out1);
         let unsqueeze31_out1: Tensor<3> = pad12_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze32_out1: Tensor<3> = pad13_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze33_out1: Tensor<3> = pad14_out1.unsqueeze_dims::<3>(&[-1]);
-        let exp2_out1 = where13_out1.exp();
         let concat13_out1 = burn::tensor::Tensor::cat(
             [unsqueeze30_out1, unsqueeze33_out1, unsqueeze32_out1, unsqueeze31_out1]
                 .into(),
@@ -1469,98 +1355,7 @@ impl Submodule3 {
         let reshape19_out1 = sequenceat11_out1.reshape(concat7_out1);
         let reshape20_out1 = sequenceat12_out1.reshape(concat7_out1);
         let constant13_out1 = self.constant13.val();
-        let mul40_out1 = (constant13_out1)
-            .unsqueeze_dims(&[0isize, 1isize])
-            .mul(reshape18_out1.clone());
-        let shape9_out1: [i64; 1] = {
-            let axes = &reshape19_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape10_out1: [i64; 2] = {
-            let axes = &reshape19_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze37_out1: Tensor<5> = reshape19_out1.unsqueeze_dims::<5>(&[3]);
-        let shape11_out1: [i64; 1] = {
-            let axes = &reshape20_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape12_out1: [i64; 2] = {
-            let axes = &reshape20_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze38_out1: Tensor<5> = reshape20_out1.unsqueeze_dims::<5>(&[3]);
-        let concat14_out1: [i64; 4usize] = [
-            &shape10_out1[..],
-            &constant180_out1[..],
-            &shape9_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand16_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze37_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze37_out1.expand(shape)
-        };
-        let concat15_out1: [i64; 4usize] = [
-            &shape12_out1[..],
-            &constant180_out1[..],
-            &shape11_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand17_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze38_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze38_out1.expand(shape)
-        };
-        let reshape21_out1 = expand16_out1.reshape(concat14_out1);
-        let reshape22_out1 = expand17_out1.reshape(concat15_out1);
-        let einsum3_out1: Tensor<4> = Tensor::einsum(
-            "bthn,bshn->btsh",
-            [reshape21_out1.into(), reshape22_out1.into()],
-        );
-        let mul41_out1 = einsum3_out1.mul(exp2_out1);
-        let mul42_out1 = mul41_out1.mul(unsqueeze27_out1);
-        let einsum4_out1: Tensor<4> = Tensor::einsum(
-            "btsh,bshp->bthp",
-            [mul42_out1.into(), reshape18_out1.into()],
-        );
-        let add24_out1 = einsum4_out1.add(mul40_out1);
+        let add24_out1 = ssd_chunked(reshape18_out1, clip3_out1, constant73_out1, reshape20_out1, reshape19_out1, constant13_out1);
         let reshape23_out1 = add24_out1.reshape(concat2_out1);
         let mul43_out1 = reshape23_out1.mul(mul28_out1);
         let reshape24_out1 = mul43_out1.reshape(concat3_out1);
@@ -1889,10 +1684,7 @@ impl Submodule4 {
         let squeeze11_out1 = transpose16_out1.squeeze_dims::<3>(&[0]);
         let squeeze12_out1 = transpose17_out1.squeeze_dims::<3>(&[0]);
         let squeeze13_out1 = transpose18_out1.squeeze_dims::<3>(&[0]);
-        let unsqueeze39_out1: Tensor<4> = clip4_out1.clone().unsqueeze_dims::<4>(&[1]);
         let constant101_out1 = self.constant101.val();
-        let mul53_out1 = clip4_out1
-            .mul((constant101_out1).unsqueeze_dims(&[0isize, 1isize]));
         let slice36_out1 = squeeze11_out1
             .clone()
             .slice(s![.., 0.. (sub4_out1 as usize), ..]);
@@ -1915,15 +1707,12 @@ impl Submodule4 {
         let slice43_out1 = squeeze13_out1.clone().slice(s![.., 2.., ..]);
         let slice44_out1 = squeeze13_out1.clone().slice(s![.., 1.., ..]);
         let mul54_out1 = squeeze13_out1.mul(squeeze12_out1);
-        let cumsum3_out1 = mul53_out1.cumsum(1);
         let mul55_out1 = slice42_out1.mul(slice39_out1);
         let mul56_out1 = slice43_out1.mul(slice40_out1);
         let mul57_out1 = slice44_out1.mul(slice41_out1);
         let reducesum11_out1 = {
             mul54_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let unsqueeze40_out1: Tensor<4> = cumsum3_out1.clone().unsqueeze_dims::<4>(&[1]);
-        let unsqueeze41_out1: Tensor<4> = cumsum3_out1.unsqueeze_dims::<4>(&[2]);
         let reducesum12_out1 = {
             mul55_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
@@ -1933,7 +1722,6 @@ impl Submodule4 {
         let reducesum14_out1 = {
             mul57_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let sub16_out1 = unsqueeze41_out1.sub(unsqueeze40_out1);
         let pad20_out1 = reducesum12_out1
             .pad(
                 [(0usize, 0usize), (3usize, 0usize)],
@@ -1950,13 +1738,9 @@ impl Submodule4 {
                 burn::tensor::ops::PadMode::Constant(f32::NEG_INFINITY),
             );
         let unsqueeze42_out1: Tensor<3> = reducesum11_out1.unsqueeze_dims::<3>(&[-1]);
-        let where18_out1 = constant191_out1
-            .unsqueeze_dims(&[0isize, 1isize, 2isize])
-            .mask_where(unsqueeze9_out1, sub16_out1);
         let unsqueeze43_out1: Tensor<3> = pad20_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze44_out1: Tensor<3> = pad21_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze45_out1: Tensor<3> = pad22_out1.unsqueeze_dims::<3>(&[-1]);
-        let exp3_out1 = where18_out1.exp();
         let concat17_out1 = burn::tensor::Tensor::cat(
             [unsqueeze42_out1, unsqueeze45_out1, unsqueeze44_out1, unsqueeze43_out1]
                 .into(),
@@ -2015,98 +1799,7 @@ impl Submodule4 {
         let reshape28_out1 = sequenceat17_out1.reshape(concat7_out1);
         let reshape29_out1 = sequenceat18_out1.reshape(concat7_out1);
         let constant48_out1 = self.constant48.val();
-        let mul63_out1 = (constant48_out1)
-            .unsqueeze_dims(&[0isize, 1isize])
-            .mul(reshape27_out1.clone());
-        let shape13_out1: [i64; 1] = {
-            let axes = &reshape28_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape14_out1: [i64; 2] = {
-            let axes = &reshape28_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze49_out1: Tensor<5> = reshape28_out1.unsqueeze_dims::<5>(&[3]);
-        let shape15_out1: [i64; 1] = {
-            let axes = &reshape29_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape16_out1: [i64; 2] = {
-            let axes = &reshape29_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze50_out1: Tensor<5> = reshape29_out1.unsqueeze_dims::<5>(&[3]);
-        let concat18_out1: [i64; 4usize] = [
-            &shape14_out1[..],
-            &constant180_out1[..],
-            &shape13_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand18_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze49_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze49_out1.expand(shape)
-        };
-        let concat19_out1: [i64; 4usize] = [
-            &shape16_out1[..],
-            &constant180_out1[..],
-            &shape15_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand19_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze50_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze50_out1.expand(shape)
-        };
-        let reshape30_out1 = expand18_out1.reshape(concat18_out1);
-        let reshape31_out1 = expand19_out1.reshape(concat19_out1);
-        let einsum5_out1: Tensor<4> = Tensor::einsum(
-            "bthn,bshn->btsh",
-            [reshape30_out1.into(), reshape31_out1.into()],
-        );
-        let mul64_out1 = einsum5_out1.mul(exp3_out1);
-        let mul65_out1 = mul64_out1.mul(unsqueeze39_out1);
-        let einsum6_out1: Tensor<4> = Tensor::einsum(
-            "btsh,bshp->bthp",
-            [mul65_out1.into(), reshape27_out1.into()],
-        );
-        let add35_out1 = einsum6_out1.add(mul63_out1);
+        let add35_out1 = ssd_chunked(reshape27_out1, clip4_out1, constant101_out1, reshape29_out1, reshape28_out1, constant48_out1);
         let reshape32_out1 = add35_out1.reshape(concat2_out1);
         let mul66_out1 = reshape32_out1.mul(mul51_out1);
         let reshape33_out1 = mul66_out1.reshape(concat3_out1);
@@ -2435,10 +2128,7 @@ impl Submodule5 {
         let squeeze14_out1 = transpose22_out1.squeeze_dims::<3>(&[0]);
         let squeeze15_out1 = transpose23_out1.squeeze_dims::<3>(&[0]);
         let squeeze16_out1 = transpose24_out1.squeeze_dims::<3>(&[0]);
-        let unsqueeze51_out1: Tensor<4> = clip5_out1.clone().unsqueeze_dims::<4>(&[1]);
         let constant20_out1 = self.constant20.val();
-        let mul76_out1 = clip5_out1
-            .mul((constant20_out1).unsqueeze_dims(&[0isize, 1isize]));
         let slice52_out1 = squeeze14_out1
             .clone()
             .slice(s![.., 0.. (sub4_out1 as usize), ..]);
@@ -2461,15 +2151,12 @@ impl Submodule5 {
         let slice59_out1 = squeeze16_out1.clone().slice(s![.., 2.., ..]);
         let slice60_out1 = squeeze16_out1.clone().slice(s![.., 1.., ..]);
         let mul77_out1 = squeeze16_out1.mul(squeeze15_out1);
-        let cumsum4_out1 = mul76_out1.cumsum(1);
         let mul78_out1 = slice58_out1.mul(slice55_out1);
         let mul79_out1 = slice59_out1.mul(slice56_out1);
         let mul80_out1 = slice60_out1.mul(slice57_out1);
         let reducesum15_out1 = {
             mul77_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let unsqueeze52_out1: Tensor<4> = cumsum4_out1.clone().unsqueeze_dims::<4>(&[1]);
-        let unsqueeze53_out1: Tensor<4> = cumsum4_out1.unsqueeze_dims::<4>(&[2]);
         let reducesum16_out1 = {
             mul78_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
@@ -2479,7 +2166,6 @@ impl Submodule5 {
         let reducesum18_out1 = {
             mul80_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let sub17_out1 = unsqueeze53_out1.sub(unsqueeze52_out1);
         let pad28_out1 = reducesum16_out1
             .pad(
                 [(0usize, 0usize), (3usize, 0usize)],
@@ -2496,13 +2182,9 @@ impl Submodule5 {
                 burn::tensor::ops::PadMode::Constant(f32::NEG_INFINITY),
             );
         let unsqueeze54_out1: Tensor<3> = reducesum15_out1.unsqueeze_dims::<3>(&[-1]);
-        let where23_out1 = constant191_out1
-            .unsqueeze_dims(&[0isize, 1isize, 2isize])
-            .mask_where(unsqueeze9_out1, sub17_out1);
         let unsqueeze55_out1: Tensor<3> = pad28_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze56_out1: Tensor<3> = pad29_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze57_out1: Tensor<3> = pad30_out1.unsqueeze_dims::<3>(&[-1]);
-        let exp4_out1 = where23_out1.exp();
         let concat21_out1 = burn::tensor::Tensor::cat(
             [unsqueeze54_out1, unsqueeze57_out1, unsqueeze56_out1, unsqueeze55_out1]
                 .into(),
@@ -2561,98 +2243,7 @@ impl Submodule5 {
         let reshape37_out1 = sequenceat23_out1.reshape(concat7_out1);
         let reshape38_out1 = sequenceat24_out1.reshape(concat7_out1);
         let constant126_out1 = self.constant126.val();
-        let mul86_out1 = (constant126_out1)
-            .unsqueeze_dims(&[0isize, 1isize])
-            .mul(reshape36_out1.clone());
-        let shape17_out1: [i64; 1] = {
-            let axes = &reshape37_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape18_out1: [i64; 2] = {
-            let axes = &reshape37_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze61_out1: Tensor<5> = reshape37_out1.unsqueeze_dims::<5>(&[3]);
-        let shape19_out1: [i64; 1] = {
-            let axes = &reshape38_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape20_out1: [i64; 2] = {
-            let axes = &reshape38_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze62_out1: Tensor<5> = reshape38_out1.unsqueeze_dims::<5>(&[3]);
-        let concat22_out1: [i64; 4usize] = [
-            &shape18_out1[..],
-            &constant180_out1[..],
-            &shape17_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand20_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze61_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze61_out1.expand(shape)
-        };
-        let concat23_out1: [i64; 4usize] = [
-            &shape20_out1[..],
-            &constant180_out1[..],
-            &shape19_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand21_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze62_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze62_out1.expand(shape)
-        };
-        let reshape39_out1 = expand20_out1.reshape(concat22_out1);
-        let reshape40_out1 = expand21_out1.reshape(concat23_out1);
-        let einsum7_out1: Tensor<4> = Tensor::einsum(
-            "bthn,bshn->btsh",
-            [reshape39_out1.into(), reshape40_out1.into()],
-        );
-        let mul87_out1 = einsum7_out1.mul(exp4_out1);
-        let mul88_out1 = mul87_out1.mul(unsqueeze51_out1);
-        let einsum8_out1: Tensor<4> = Tensor::einsum(
-            "btsh,bshp->bthp",
-            [mul88_out1.into(), reshape36_out1.into()],
-        );
-        let add46_out1 = einsum8_out1.add(mul86_out1);
+        let add46_out1 = ssd_chunked(reshape36_out1, clip5_out1, constant20_out1, reshape38_out1, reshape37_out1, constant126_out1);
         let reshape41_out1 = add46_out1.reshape(concat2_out1);
         let mul89_out1 = reshape41_out1.mul(mul74_out1);
         let reshape42_out1 = mul89_out1.reshape(concat3_out1);
@@ -2981,10 +2572,7 @@ impl Submodule6 {
         let squeeze17_out1 = transpose28_out1.squeeze_dims::<3>(&[0]);
         let squeeze18_out1 = transpose29_out1.squeeze_dims::<3>(&[0]);
         let squeeze19_out1 = transpose30_out1.squeeze_dims::<3>(&[0]);
-        let unsqueeze63_out1: Tensor<4> = clip6_out1.clone().unsqueeze_dims::<4>(&[1]);
         let constant88_out1 = self.constant88.val();
-        let mul99_out1 = clip6_out1
-            .mul((constant88_out1).unsqueeze_dims(&[0isize, 1isize]));
         let slice68_out1 = squeeze17_out1
             .clone()
             .slice(s![.., 0.. (sub4_out1 as usize), ..]);
@@ -3007,15 +2595,12 @@ impl Submodule6 {
         let slice75_out1 = squeeze19_out1.clone().slice(s![.., 2.., ..]);
         let slice76_out1 = squeeze19_out1.clone().slice(s![.., 1.., ..]);
         let mul100_out1 = squeeze19_out1.mul(squeeze18_out1);
-        let cumsum5_out1 = mul99_out1.cumsum(1);
         let mul101_out1 = slice74_out1.mul(slice71_out1);
         let mul102_out1 = slice75_out1.mul(slice72_out1);
         let mul103_out1 = slice76_out1.mul(slice73_out1);
         let reducesum19_out1 = {
             mul100_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let unsqueeze64_out1: Tensor<4> = cumsum5_out1.clone().unsqueeze_dims::<4>(&[1]);
-        let unsqueeze65_out1: Tensor<4> = cumsum5_out1.unsqueeze_dims::<4>(&[2]);
         let reducesum20_out1 = {
             mul101_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
@@ -3025,7 +2610,6 @@ impl Submodule6 {
         let reducesum22_out1 = {
             mul103_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let sub18_out1 = unsqueeze65_out1.sub(unsqueeze64_out1);
         let pad36_out1 = reducesum20_out1
             .pad(
                 [(0usize, 0usize), (3usize, 0usize)],
@@ -3042,13 +2626,9 @@ impl Submodule6 {
                 burn::tensor::ops::PadMode::Constant(f32::NEG_INFINITY),
             );
         let unsqueeze66_out1: Tensor<3> = reducesum19_out1.unsqueeze_dims::<3>(&[-1]);
-        let where28_out1 = constant191_out1
-            .unsqueeze_dims(&[0isize, 1isize, 2isize])
-            .mask_where(unsqueeze9_out1, sub18_out1);
         let unsqueeze67_out1: Tensor<3> = pad36_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze68_out1: Tensor<3> = pad37_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze69_out1: Tensor<3> = pad38_out1.unsqueeze_dims::<3>(&[-1]);
-        let exp5_out1 = where28_out1.exp();
         let concat25_out1 = burn::tensor::Tensor::cat(
             [unsqueeze66_out1, unsqueeze69_out1, unsqueeze68_out1, unsqueeze67_out1]
                 .into(),
@@ -3107,98 +2687,7 @@ impl Submodule6 {
         let reshape46_out1 = sequenceat29_out1.reshape(concat7_out1);
         let reshape47_out1 = sequenceat30_out1.reshape(concat7_out1);
         let constant8_out1 = self.constant8.val();
-        let mul109_out1 = (constant8_out1)
-            .unsqueeze_dims(&[0isize, 1isize])
-            .mul(reshape45_out1.clone());
-        let shape21_out1: [i64; 1] = {
-            let axes = &reshape46_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape22_out1: [i64; 2] = {
-            let axes = &reshape46_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze73_out1: Tensor<5> = reshape46_out1.unsqueeze_dims::<5>(&[3]);
-        let shape23_out1: [i64; 1] = {
-            let axes = &reshape47_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape24_out1: [i64; 2] = {
-            let axes = &reshape47_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze74_out1: Tensor<5> = reshape47_out1.unsqueeze_dims::<5>(&[3]);
-        let concat26_out1: [i64; 4usize] = [
-            &shape22_out1[..],
-            &constant180_out1[..],
-            &shape21_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand22_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze73_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze73_out1.expand(shape)
-        };
-        let concat27_out1: [i64; 4usize] = [
-            &shape24_out1[..],
-            &constant180_out1[..],
-            &shape23_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand23_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze74_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze74_out1.expand(shape)
-        };
-        let reshape48_out1 = expand22_out1.reshape(concat26_out1);
-        let reshape49_out1 = expand23_out1.reshape(concat27_out1);
-        let einsum9_out1: Tensor<4> = Tensor::einsum(
-            "bthn,bshn->btsh",
-            [reshape48_out1.into(), reshape49_out1.into()],
-        );
-        let mul110_out1 = einsum9_out1.mul(exp5_out1);
-        let mul111_out1 = mul110_out1.mul(unsqueeze63_out1);
-        let einsum10_out1: Tensor<4> = Tensor::einsum(
-            "btsh,bshp->bthp",
-            [mul111_out1.into(), reshape45_out1.into()],
-        );
-        let add57_out1 = einsum10_out1.add(mul109_out1);
+        let add57_out1 = ssd_chunked(reshape45_out1, clip6_out1, constant88_out1, reshape47_out1, reshape46_out1, constant8_out1);
         let reshape50_out1 = add57_out1.reshape(concat2_out1);
         let mul112_out1 = reshape50_out1.mul(mul97_out1);
         let reshape51_out1 = mul112_out1.reshape(concat3_out1);
@@ -3369,7 +2858,7 @@ impl Submodule7 {
         unsqueeze9_out1: Tensor<4, Bool>,
         constant191_out1: Tensor<1>,
         constant188_out1: Tensor<1>,
-    ) -> (Tensor<3>, Tensor<4>, Tensor<4>, Tensor<3>, Tensor<3>) {
+    ) -> (Tensor<3>, Tensor<1>, Tensor<4>, Tensor<3>, Tensor<3>) {
         let layernormalization27_out1 = {
             let dtype = add60_out1.clone().dtype();
             self.layernormalization27
@@ -3497,8 +2986,6 @@ impl Submodule7 {
         let squeeze22_out1 = transpose36_out1.squeeze_dims::<3>(&[0]);
         let unsqueeze75_out1: Tensor<4> = clip7_out1.clone().unsqueeze_dims::<4>(&[1]);
         let constant170_out1 = self.constant170.val();
-        let mul122_out1 = clip7_out1
-            .mul((constant170_out1).unsqueeze_dims(&[0isize, 1isize]));
         let slice84_out1 = squeeze20_out1
             .clone()
             .slice(s![.., 0.. (sub4_out1 as usize), ..]);
@@ -3521,15 +3008,12 @@ impl Submodule7 {
         let slice91_out1 = squeeze22_out1.clone().slice(s![.., 2.., ..]);
         let slice92_out1 = squeeze22_out1.clone().slice(s![.., 1.., ..]);
         let mul123_out1 = squeeze22_out1.mul(squeeze21_out1);
-        let cumsum6_out1 = mul122_out1.cumsum(1);
         let mul124_out1 = slice90_out1.mul(slice87_out1);
         let mul125_out1 = slice91_out1.mul(slice88_out1);
         let mul126_out1 = slice92_out1.mul(slice89_out1);
         let reducesum23_out1 = {
             mul123_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let unsqueeze76_out1: Tensor<4> = cumsum6_out1.clone().unsqueeze_dims::<4>(&[1]);
-        let unsqueeze77_out1: Tensor<4> = cumsum6_out1.unsqueeze_dims::<4>(&[2]);
         let reducesum24_out1 = {
             mul124_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
@@ -3539,7 +3023,6 @@ impl Submodule7 {
         let reducesum26_out1 = {
             mul126_out1.sum_dim(2usize).squeeze_dims::<2usize>(&[2])
         };
-        let sub19_out1 = unsqueeze77_out1.sub(unsqueeze76_out1);
         let pad44_out1 = reducesum24_out1
             .pad(
                 [(0usize, 0usize), (3usize, 0usize)],
@@ -3556,13 +3039,9 @@ impl Submodule7 {
                 burn::tensor::ops::PadMode::Constant(f32::NEG_INFINITY),
             );
         let unsqueeze78_out1: Tensor<3> = reducesum23_out1.unsqueeze_dims::<3>(&[-1]);
-        let where33_out1 = constant191_out1
-            .unsqueeze_dims(&[0isize, 1isize, 2isize])
-            .mask_where(unsqueeze9_out1, sub19_out1);
         let unsqueeze79_out1: Tensor<3> = pad44_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze80_out1: Tensor<3> = pad45_out1.unsqueeze_dims::<3>(&[-1]);
         let unsqueeze81_out1: Tensor<3> = pad46_out1.unsqueeze_dims::<3>(&[-1]);
-        let exp6_out1 = where33_out1.exp();
         let concat29_out1 = burn::tensor::Tensor::cat(
             [unsqueeze78_out1, unsqueeze81_out1, unsqueeze80_out1, unsqueeze79_out1]
                 .into(),
@@ -3612,7 +3091,7 @@ impl Submodule7 {
         let add65_out1 = mul127_out1.add(pad49_out1);
         let add66_out1 = add65_out1.add(pad48_out1);
         let add67_out1 = add66_out1.add(pad47_out1);
-        (add67_out1, exp6_out1, unsqueeze75_out1, mul120_out1, add63_out1)
+        (add67_out1, constant170_out1, unsqueeze75_out1, mul120_out1, add63_out1)
     }
 }
 #[derive(Module, Debug)]
@@ -3713,7 +3192,7 @@ impl Submodule8 {
         concat5_out1: [i64; 4],
         concat7_out1: [i64; 4],
         constant180_out1: [i64; 1],
-        exp6_out1: Tensor<4>,
+        constant170_out1: Tensor<1>,
         unsqueeze75_out1: Tensor<4>,
         concat2_out1: [i64; 3],
         mul120_out1: Tensor<3>,
@@ -3734,98 +3213,7 @@ impl Submodule8 {
         let reshape55_out1 = sequenceat35_out1.reshape(concat7_out1);
         let reshape56_out1 = sequenceat36_out1.reshape(concat7_out1);
         let constant82_out1 = self.constant82.val();
-        let mul132_out1 = (constant82_out1)
-            .unsqueeze_dims(&[0isize, 1isize])
-            .mul(reshape54_out1.clone());
-        let shape25_out1: [i64; 1] = {
-            let axes = &reshape55_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape26_out1: [i64; 2] = {
-            let axes = &reshape55_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze85_out1: Tensor<5> = reshape55_out1.unsqueeze_dims::<5>(&[3]);
-        let shape27_out1: [i64; 1] = {
-            let axes = &reshape56_out1.clone().dims()[3..4];
-            let mut output = [0i64; 1];
-            for i in 0..1 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let shape28_out1: [i64; 2] = {
-            let axes = &reshape56_out1.clone().dims()[0..2];
-            let mut output = [0i64; 2];
-            for i in 0..2 {
-                output[i] = axes[i] as i64;
-            }
-            output
-        };
-        let unsqueeze86_out1: Tensor<5> = reshape56_out1.unsqueeze_dims::<5>(&[3]);
-        let concat30_out1: [i64; 4usize] = [
-            &shape26_out1[..],
-            &constant180_out1[..],
-            &shape25_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand24_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze85_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze85_out1.expand(shape)
-        };
-        let concat31_out1: [i64; 4usize] = [
-            &shape28_out1[..],
-            &constant180_out1[..],
-            &shape27_out1[..],
-        ]
-            .concat()
-            .try_into()
-            .unwrap();
-        let expand25_out1 = {
-            let onnx_shape: [i64; 5usize] = [1, 1, 1, 24, 1];
-            let input_dims = unsqueeze86_out1.dims();
-            let mut shape = onnx_shape;
-            #[allow(clippy::needless_range_loop)]
-            for i in 0..5usize {
-                let dim_offset = i;
-                if shape[dim_offset] == 1 && input_dims[i] > 1 {
-                    shape[dim_offset] = input_dims[i] as i64;
-                }
-            }
-            unsqueeze86_out1.expand(shape)
-        };
-        let reshape57_out1 = expand24_out1.reshape(concat30_out1);
-        let reshape58_out1 = expand25_out1.reshape(concat31_out1);
-        let einsum11_out1: Tensor<4> = Tensor::einsum(
-            "bthn,bshn->btsh",
-            [reshape57_out1.into(), reshape58_out1.into()],
-        );
-        let mul133_out1 = einsum11_out1.mul(exp6_out1);
-        let mul134_out1 = mul133_out1.mul(unsqueeze75_out1);
-        let einsum12_out1: Tensor<4> = Tensor::einsum(
-            "btsh,bshp->bthp",
-            [mul134_out1.into(), reshape54_out1.into()],
-        );
-        let add68_out1 = einsum12_out1.add(mul132_out1);
+        let add68_out1 = ssd_chunked(reshape54_out1, unsqueeze75_out1.squeeze_dim::<3>(1), constant170_out1, reshape56_out1, reshape55_out1, constant82_out1);
         let reshape59_out1 = add68_out1.reshape(concat2_out1);
         let mul135_out1 = reshape59_out1.mul(mul120_out1);
         let reshape60_out1 = mul135_out1.reshape(concat3_out1);
@@ -4144,7 +3532,7 @@ impl Model {
                 constant195_out1.clone(),
                 constant199_out1.clone(),
             );
-        let (add67_out1, exp6_out1, unsqueeze75_out1, mul120_out1, add63_out1) = self
+        let (add67_out1, constant170_out1, unsqueeze75_out1, mul120_out1, add63_out1) = self
             .submodule7
             .forward(
                 add60_out1,
@@ -4167,7 +3555,7 @@ impl Model {
                 concat5_out1,
                 concat7_out1,
                 constant180_out1,
-                exp6_out1,
+                constant170_out1,
                 unsqueeze75_out1,
                 concat2_out1,
                 mul120_out1,
@@ -4181,4 +3569,108 @@ impl Model {
             );
         (logsoftmax1_out1, sub10_out1)
     }
+}
+
+/// Mamba-2 SSD scan in chunked form, linear in the sequence length. Inserted by
+/// `conmamba-convert` in place of the exported quadratic form, which builds a
+/// `[batch, T, T, heads]` matrix (and its `C Bᵀ` product once per head) in every layer.
+///
+/// Per head, with `Δ = dt`, `a_t = Σ_{r≤t} Δ_r A` and `h_t = e^{Δ_t A} h_{t-1} + Δ_t x_t B_tᵀ`:
+/// `y_t = h_t C_t + D x_t`. The sequence is cut into chunks of `Q` steps; blocks of the
+/// (lower-triangular) mixing matrix inside a chunk are computed densely, and everything
+/// earlier reaches a chunk through the state `h` at its start (the "SSD" algorithm of
+/// Mamba-2, `ssd_minimal_discrete`).
+///
+/// Shapes: `x [b, T, H, P]`, `dt [b, T, H]` (already softplus-ed, ≥ 0), `a [H]` (< 0),
+/// `b_in`/`c_in [b, T, 1, N]` (one group shared by all heads), `d [H, 1]`;
+/// returns `[b, T, H, P]`.
+pub(crate) fn ssd_chunked(
+    x: Tensor<4>,
+    dt: Tensor<3>,
+    a: Tensor<1>,
+    b_in: Tensor<4>,
+    c_in: Tensor<4>,
+    d: Tensor<2>,
+) -> Tensor<4> {
+    const Q: usize = 64;
+    let [bs, t, h, p] = x.dims();
+    let n = b_in.dims()[3];
+    let device = x.device();
+    let nc = t.div_ceil(Q);
+    let pad = nc * Q - t;
+    let zero = || burn::tensor::ops::PadMode::Constant(0f32);
+
+    let skip = x.clone().mul(d.unsqueeze_dims::<4>(&[0, 1]));
+    // Padded steps have Δ = 0: they add nothing and do not decay the state.
+    let x = x.pad([(0, 0), (0, pad), (0, 0), (0, 0)], zero());
+    let dt = dt.pad([(0, 0), (0, pad), (0, 0)], zero());
+    let b_in = b_in.pad([(0, 0), (0, pad), (0, 0), (0, 0)], zero());
+    let c_in = c_in.pad([(0, 0), (0, pad), (0, 0), (0, 0)], zero());
+
+    // Cumulative log-decay inside each chunk: acs [bs, H, nc, Q].
+    let acs = dt
+        .clone()
+        .mul(a.unsqueeze_dims::<3>(&[0, 1]))
+        .reshape([bs, nc, Q, h])
+        .permute([0, 3, 1, 2])
+        .cumsum(3);
+    // Δ x per chunk and head: [bs, nc, H, Q, P].
+    let xdt = x
+        .mul(dt.unsqueeze_dim::<4>(3))
+        .reshape([bs, nc, Q, h, p])
+        .permute([0, 1, 3, 2, 4]);
+    let b_c = b_in.reshape([bs, nc, 1, Q, n]);
+    let c_c = c_in.reshape([bs, nc, 1, Q, n]);
+
+    // 1. Inside each chunk: y = (L ∘ C Bᵀ) (Δ x), L_ij = e^{a_i - a_j} for j ≤ i.
+    let cb = c_c.clone().matmul(b_c.clone().swap_dims(3, 4)); // [bs, nc, 1, Q, Q]
+    let causal = Tensor::<2, Bool>::tril_mask([Q, Q], 0, &device).unsqueeze_dims::<5>(&[0, 1, 2]);
+    let l = acs
+        .clone()
+        .unsqueeze_dim::<5>(4)
+        .sub(acs.clone().unsqueeze_dim::<5>(3))
+        .mask_fill(causal, f32::NEG_INFINITY)
+        .exp()
+        .permute([0, 2, 1, 3, 4]); // [bs, nc, H, Q, Q]
+    let y_diag = l.mul(cb).matmul(xdt.clone()); // [bs, nc, H, Q, P]
+
+    // 2. Each chunk's contribution to the state at its end:
+    //    s_c = Σ_t e^{a_Q - a_t} Δ_t x_t B_tᵀ, [bs, nc, H, P, N].
+    let last = acs.clone().slice([0..bs, 0..h, 0..nc, Q - 1..Q]); // [bs, H, nc, 1]
+    let to_end = last
+        .clone()
+        .sub(acs.clone())
+        .exp()
+        .permute([0, 2, 1, 3])
+        .unsqueeze_dim::<5>(4); // [bs, nc, H, Q, 1]
+    let states = xdt.mul(to_end).swap_dims(3, 4).matmul(b_c);
+
+    // 3. State at the start of chunk c: Σ_{c' < c} e^{g_{c-1} - g_{c'}} s_{c'}, with g the
+    //    cumulative chunk decay.
+    let last = last.squeeze_dim::<3>(3); // [bs, H, nc]
+    let g = last.clone().cumsum(2);
+    let before = Tensor::<2, Bool>::tril_mask([nc, nc], -1, &device).unsqueeze_dims::<4>(&[0, 1]);
+    let w = g
+        .clone()
+        .sub(last)
+        .unsqueeze_dim::<4>(3)
+        .sub(g.unsqueeze_dim::<4>(2))
+        .mask_fill(before, f32::NEG_INFINITY)
+        .exp(); // [bs, H, nc, nc]
+    let start = w
+        .matmul(states.permute([0, 2, 1, 3, 4]).reshape([bs, h, nc, p * n]))
+        .reshape([bs, h, nc, p, n])
+        .permute([0, 2, 1, 3, 4]); // [bs, nc, H, P, N]
+
+    // 4. What the start state gives inside the chunk: e^{a_t} C_t h.
+    let y_off = c_c
+        .matmul(start.swap_dims(3, 4))
+        .mul(acs.exp().permute([0, 2, 1, 3]).unsqueeze_dim::<5>(4)); // [bs, nc, H, Q, P]
+
+    y_diag
+        .add(y_off)
+        .permute([0, 1, 3, 2, 4])
+        .reshape([bs, nc * Q, h, p])
+        .slice([0..bs, 0..t, 0..h, 0..p])
+        .add(skip)
 }

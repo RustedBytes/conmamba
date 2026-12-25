@@ -8,7 +8,7 @@ CTC speech recognition) in pure Rust with [Burn](https://burn.dev), no ONNX Runt
 | [`conmamba`](crates/conmamba) | library | the model, audio helpers, tokenizer and CTC decoding: `Transcriber::transcribe(&[f32]) -> Transcript` |
 | [`conmamba-cli`](crates/conmamba-cli) | binary `conmamba` | WAV files in; text, per-language segments with times, or JSON Lines out |
 | [`conmamba-convert`](crates/conmamba-convert) | binary | `onnx/model.int8w32.onnx` → Burn code + `conmamba.bpk` weights, with `burn-onnx` |
-| `conmamba-devtools` | binaries, not published | `backend_diff` (layer-by-layer backend comparison), `conv_repro` (Metal bug repro) |
+| `conmamba-devtools` | binaries, not published | `op_profile` (time per operation), `backend_diff` (layer-by-layer backend comparison), `conv_repro` (Metal bug repro) |
 
 The generated network code is checked in (`crates/conmamba/src/generated/conmamba.rs`), so the library builds
 without the converter. The weights (430 MB) are downloaded separately.
@@ -34,7 +34,8 @@ for s in &transcript.segments {
 }
 ```
 
-Cargo features: `flex` (pure-Rust CPU, default), `metal`, `wgpu`, `cuda`, `wav` (default), `embedded-tokenizer`
+Cargo features: `flex` (pure-Rust CPU, default), `apple-amx` (flex on the Apple Silicon matrix coprocessor, about 2×
+faster), `metal`, `wgpu`, `cuda`, `wav` (default), `embedded-tokenizer`
 (default), `serde`. See [crates/conmamba/README.md](crates/conmamba/README.md).
 
 ## Use the command line
@@ -42,6 +43,7 @@ Cargo features: `flex` (pure-Rust CPU, default), `metal`, `wgpu`, `cuda`, `wav` 
 ```sh
 hf download Yehor/conmamba-uk-107m-long-burn conmamba.bpk --local-dir .
 cargo run --release -p conmamba-cli -- audio.wav                       # CPU
+cargo run --release -p conmamba-cli --features apple-amx -- audio.wav  # CPU, faster on Apple Silicon
 cargo run --release -p conmamba-cli --features metal -- -d metal -f segments audio.wav
 ```
 
@@ -50,10 +52,9 @@ audio.wav	<uk> Добрий день сьогодні ми перевіряєм�
 ```
 
 Audio must be 16 kHz WAV (int or float samples; channels are averaged): `ffmpeg -i in.mp3 -ar 16000 -ac 1 out.wav`.
-`--max-seconds 30` sets the longest piece fed to the model at once: the exported graph computes the Mamba scan in
-quadratic form (memory grows with the square of the length), so longer recordings are cut at the quietest 50 ms of
-the last 5 s before the limit. For best accuracy cut at pauses yourself (e.g. with a VAD) so each piece gets its
-own language tag. All options: [crates/conmamba-cli/README.md](crates/conmamba-cli/README.md).
+`--max-seconds 30` sets the longest piece fed to the model at once; longer recordings are cut at the quietest 50 ms
+of the last 5 s before the limit. Time and memory grow linearly with the piece length. For best accuracy cut at
+pauses yourself (e.g. with a VAD) so each piece gets its own language tag. All options: [crates/conmamba-cli/README.md](crates/conmamba-cli/README.md).
 
 ## Regenerate the model code and weights
 
@@ -62,6 +63,7 @@ own language tag. All options: [crates/conmamba-cli/README.md](crates/conmamba-c
 hf download Yehor/conmamba-uk-107m-long onnx/model.int8w32.onnx --local-dir .
 cargo run --release -p conmamba-convert -- onnx/model.int8w32.onnx --out-dir model
 cp model/conmamba.rs crates/conmamba/src/generated/conmamba.rs   # model/conmamba.bpk is the weights file
+# or only re-apply the code rewrite (below) to generated code: conmamba-convert --patch-code FILE.rs
 ```
 
 ## What the converter rewrites
@@ -81,10 +83,26 @@ Because the weights are dequantised, `conmamba.bpk` holds float32 weights (430 M
 ONNX). The maths is the same as ONNX Runtime's `MatMulNBits` with `accuracy_level` 0; the exported model asks for
 level 4, which also rounds activations to int8 per block.
 
+### Chunked Mamba scan
+
+The export computes each Mamba-2 layer's scan in quadratic form: a `[2, T, T, 24]` decay matrix and a `C Bᵀ` product
+per head (B and C are in fact shared by all heads), then `y = (C Bᵀ ∘ L ∘ Δ) x`. After burn-onnx has generated the
+code, the converter replaces that, in all 6 layers, by a call to `ssd_chunked`
+(`crates/conmamba-convert/src/ssd_chunked.rs`). This is the chunked "SSD" algorithm of Mamba-2, as in
+[mamba-ssd-pyptx](https://github.com/PositiveLoss/mamba-ssd-pyptx)'s reference: dense `64 × 64` blocks inside each
+chunk, a `P × N` state per head carried between chunks, and `C Bᵀ` computed once for all heads. Cost becomes
+linear in the length. The pass (`crates/conmamba-convert/src/ssd.rs`) follows the generated statements' dataflow,
+checks every link, and deletes the code that becomes dead. In one layer the scan straddles two generated
+submodules; there the first one returns the decay rate instead of the `T × T` matrix. `--quadratic-ssd` keeps the
+original form.
+
+Against the quadratic form the log-probabilities differ by ≤ 1e-4 on flex (same argmax on every frame of the 2.5-30 s
+test clips); a unit test checks `ssd_chunked` against the step-by-step recurrence.
+
 ## Verification
 
-On three synthetic clips (uk, ru, en; 2.5-5.4 s), log-probabilities from the library (flex backend; `conmamba --dump-log-probs`) against
-ONNX Runtime 1.32.0 on CPU:
+On three synthetic clips (uk, ru, en; 2.5-5.4 s), log-probabilities from the library (flex backend, quadratic scan;
+`conmamba --dump-log-probs`) against ONNX Runtime 1.32.0 on CPU (the chunked scan adds ≤ 1e-4, see above):
 
 | Reference | max abs diff | mean abs diff | argmax agreement |
 |---|---:|---:|---:|
@@ -94,15 +112,22 @@ ONNX Runtime 1.32.0 on CPU:
 
 ## Backends and speed
 
-Apple M2 (8 cores, 8 GB), release build, clips of 5, 10 and 30 s (30 s is the default piece length), one
-warm-up run then 3 timed runs in the same process; median real-time factor (processing time / audio length):
+Apple M2 (8 cores, 8 GB), release build, clips of 5, 10, 30 and 60 s fed whole, one process per run; median of 3
+runs of the real-time factor (processing time / audio length, lower is faster). CPU backends limited to 4 threads
+(`RAYON_NUM_THREADS=4`):
 
-| Backend | 5 s | 10 s | 30 s | Peak RSS | Matches flex |
-|---|---:|---:|---:|---:|---|
-| `flex` (pure-Rust CPU, default) | 0.271 | 0.280 | 0.318 | 0.6 / 0.75 / 1.17 GB | reference |
-| `metal` (GPU) | 0.099 | 0.167 | 0.227 | 0.39 GB (GPU memory not counted) | max abs diff ≤ 1.6e-4, same argmax on every frame |
-| `cpu` (CubeCL) | | | | | does not build |
+| Backend | 5 s | 10 s | 30 s | 60 s | Peak RSS (30 s) | Matches the quadratic flex reference |
+|---|---:|---:|---:|---:|---:|---|
+| `flex`, quadratic scan (before) | 0.293 | 0.296 | 0.342 | | 1.0 GB | reference |
+| `flex` (pure-Rust CPU, default) | 0.288 | 0.278 | 0.273 | 0.273 | 1.0 GB (60 s: 1.3 GB) | max abs diff ≤ 1.0e-4, same argmax on every frame |
+| `flex` + `apple-amx` | 0.140 | 0.131 | 0.122 | | 1.0 GB | max abs diff ≤ 2.1e-4, same argmax |
+| `metal` (GPU) | | 0.214 | 0.206 | | (GPU memory not counted) | max abs diff ≤ 1.6e-3, same argmax |
+| `cpu` (CubeCL) | | | | | | does not build |
 
+- Where the time goes on `flex` (30 s, `op_profile`, before the scan rewrite): linear layers 33%, the second
+  front-end convolution (768 → 768 channels, 3 × 3, stride 2, about 150 GFLOP per 30 s) 30%, the quadratic scan
+  about 20%. All of it is matrix products, so `apple-amx`, which runs them on the matrix coprocessor, halves the
+  total. It uses gemm's *experimental* support for undocumented AMX instructions, so it is opt-in.
 - Metal's first call compiles its kernels (warm-up RTF 0.3-0.5): run one throwaway utterance first in a service.
   Its run-to-run spread is wider (30 s: 0.19-0.31).
 - `cpu` fails to compile with burn 0.22.1: `cubecl-llvm` 0.11.4 enables `llvm-sys`'s `disable-alltargets-init`, which
@@ -118,6 +143,16 @@ it and Metal transcripts were wrong ("The Q Bwn Fox"); flex was not affected.
 
 Reported as [tracel-ai/burn#7034](https://github.com/tracel-ai/burn/issues/7034). Repro:
 `cargo run --release -p conmamba-devtools --bin conv_repro -- none expanded`.
+
+### Profiling
+
+`op_profile` times every top-level statement of an instrumented copy of the generated model on flex:
+
+```sh
+python3 crates/conmamba-devtools/instrument_probes.py crates/conmamba/src/generated/conmamba.rs /tmp/conmamba_probed.rs
+CONMAMBA_PROBED_RS=/tmp/conmamba_probed.rs \
+  cargo run --release -p conmamba-devtools --features backend-diff --bin op_profile -- conmamba.bpk audio.wav
+```
 
 ### Comparing backends layer by layer
 

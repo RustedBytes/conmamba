@@ -9,7 +9,7 @@ repository.workspace = true
 publish = false
 
 [features]
-# backend_diff includes an instrumented copy of the generated model (see its docs).
+# backend_diff and op_profile include an instrumented copy of the generated model (see its docs).
 backend-diff = []
 
 [dependencies]
@@ -19,6 +19,10 @@ conmamba = { workspace = true, features = ["wav"] }
 
 [[bin]]
 name = "backend_diff"
+required-features = ["backend-diff"]
+
+[[bin]]
+name = "op_profile"
 required-features = ["backend-diff"]
 
 [[bin]]

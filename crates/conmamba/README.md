@@ -58,6 +58,7 @@ They must come from the same conversion as the crate's code; `ConMamba::from_fil
 | Feature | Default | |
 |---|:---:|---|
 | `flex` | yes | Pure-Rust CPU backend |
+| `apple-amx` | | `flex` with matrix products on the Apple Silicon AMX coprocessor: about 2× faster on an M2. Uses gemm's experimental support for undocumented instructions; macOS only |
 | `metal` / `wgpu` / `cuda` | | GPU backends; create the device with `Device::metal(Default::default())` etc. |
 | `wav` | yes | `audio::read_wav`, `Transcriber::transcribe_file` (via `hound`) |
 | `embedded-tokenizer` | yes | `Tokenizer::embedded()` (272 KB SentencePiece model) |
@@ -67,15 +68,18 @@ For a GPU-only build: `conmamba = { version = "0.1", default-features = false, f
 
 ## Performance
 
-Apple M2, real-time factor (processing time / audio length), median of 3 runs after a warm-up:
+Apple M2, real-time factor (processing time / audio length; lower is faster), median of 3 runs, CPU
+backends limited to 4 threads:
 
-| Backend | 5 s | 10 s | 30 s |
-|---|---:|---:|---:|
-| `flex` | 0.27 | 0.28 | 0.32 |
-| `metal` | 0.10 | 0.17 | 0.23 |
+| Backend | 5 s | 10 s | 30 s | 60 s |
+|---|---:|---:|---:|---:|
+| `flex` | 0.29 | 0.28 | 0.27 | 0.27 |
+| `flex` + `apple-amx` | 0.14 | 0.13 | 0.12 | |
+| `metal` | | 0.21 | 0.21 | |
 
-Memory grows with the square of the piece length (the exported Mamba scan is quadratic): about 1.2 GB on
-`flex` for a 30 s piece. `Transcriber::with_max_piece_seconds` sets the limit (default 30 s).
+Time and memory grow linearly with the piece length: the Mamba scan runs in chunked form (Mamba-2 "SSD").
+Peak memory on `flex` is about 1.0 GB for a 30 s piece and 1.3 GB for 60 s, weights included.
+`Transcriber::with_max_piece_seconds` sets the piece length (default 30 s).
 
 ## Accuracy
 

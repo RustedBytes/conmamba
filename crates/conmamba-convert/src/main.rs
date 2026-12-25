@@ -9,6 +9,9 @@
 //! burn-onnx 0.22 cannot import (`com.microsoft::MatMulNBits`, a `SplitToSequence` with a
 //! runtime chunk size) by standard equivalents. The rewritten model is written to a staging
 //! directory as `conmamba.onnx`, since burn-onnx names its outputs after the input file.
+//!
+//! After burn-onnx runs, the generated code is rewritten too (see [`ssd`]): the quadratic
+//! Mamba-2 scan of every layer is replaced by the chunked, linear-time form.
 
 use std::path::{Path, PathBuf};
 
@@ -18,6 +21,7 @@ use clap::Parser;
 use onnx_ir::{Message, ModelProto};
 
 mod rewrite;
+mod ssd;
 
 /// Name of the generated module: `<name>.rs` and `<name>.bpk`.
 const MODEL_NAME: &str = "conmamba";
@@ -27,7 +31,17 @@ const MODEL_NAME: &str = "conmamba";
 struct Args {
     /// ONNX model to convert, e.g. model.int8w32.onnx
     /// (`hf download Yehor/conmamba-uk-107m-long onnx/model.int8w32.onnx --local-dir .`).
-    onnx: PathBuf,
+    #[arg(required_unless_present = "patch_code")]
+    onnx: Option<PathBuf>,
+
+    /// Keep the exported quadratic Mamba scan instead of the chunked one (slower; memory grows
+    /// with the square of the length). For comparisons.
+    #[arg(long)]
+    quadratic_ssd: bool,
+
+    /// Do not convert: apply the chunked-scan rewrite to already generated code, in place.
+    #[arg(long, value_name = "FILE.rs", conflicts_with = "onnx")]
+    patch_code: Option<PathBuf>,
 
     /// Directory for conmamba.rs and conmamba.bpk.
     #[arg(long, default_value = "model")]
@@ -60,10 +74,13 @@ fn main() -> Result<()> {
 
     init_logging(args.verbose);
 
-    let onnx = args
-        .onnx
+    if let Some(path) = &args.patch_code {
+        return patch_code(path);
+    }
+    let onnx = args.onnx.as_deref().expect("clap requires it");
+    let onnx = onnx
         .canonicalize()
-        .with_context(|| format!("cannot open {}", args.onnx.display()))?;
+        .with_context(|| format!("cannot open {}", onnx.display()))?;
     if !onnx.is_file() {
         bail!("{} is not a file", onnx.display());
     }
@@ -112,11 +129,25 @@ fn main() -> Result<()> {
 
     let rs = args.out_dir.join(format!("{MODEL_NAME}.rs"));
     let bpk = args.out_dir.join(format!("{MODEL_NAME}.bpk"));
+    if !args.quadratic_ssd {
+        patch_code(&rs)?;
+    }
     eprintln!("done in {:.1?}", started.elapsed());
     eprintln!("  code:    {}", rs.display());
     if !args.embed_weights {
         eprintln!("  weights: {} ({} MB)", bpk.display(), file_mb(&bpk));
     }
+    Ok(())
+}
+
+/// Rewrites the Mamba scans of the generated code at `path` (see [`ssd`]), in place.
+fn patch_code(path: &Path) -> Result<()> {
+    let code =
+        std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+    let (code, layers) =
+        ssd::rewrite(&code).with_context(|| format!("cannot rewrite {}", path.display()))?;
+    std::fs::write(path, code).with_context(|| format!("cannot write {}", path.display()))?;
+    eprintln!("rewrote the Mamba scan of {layers} layers to the chunked form");
     Ok(())
 }
 
