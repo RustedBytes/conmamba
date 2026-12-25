@@ -1,0 +1,6 @@
+/target
+/model
+/generated
+*.onnx
+*.bpk
+tokenizer.model

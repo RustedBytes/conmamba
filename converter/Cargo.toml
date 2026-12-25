@@ -1,0 +1,13 @@
+[package]
+name = "conmamba-convert"
+description = "Convert the ConMamba-uk ONNX model to Burn source code and Burnpack weights"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+burn-onnx = { workspace = true }
+clap = { workspace = true }
+anyhow = { workspace = true }
+onnx-ir = "0.22.0"
+tracing-subscriber = "0.3"
