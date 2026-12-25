@@ -58,7 +58,7 @@ fn build(
 fn main() {
     let (batch, len, channels, mult, kernel) = (2, 61, 1664, 3, 4);
     let flex = Device::flex();
-    let metal = Device::metal(Default::default());
+    let metal = Device::metal();
     let dist = Distribution::Uniform(-1.0, 1.0);
     let x = Tensor::<3>::random([batch, len, 3224], dist, &flex);
     let w = Tensor::<3>::random([channels * mult, 1, kernel], dist, &flex);

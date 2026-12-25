@@ -59,7 +59,7 @@ They must come from the same conversion as the crate's code; `ConMamba::from_fil
 |---|:---:|---|
 | `flex` | yes | Pure-Rust CPU backend |
 | `apple-amx` | | `flex` with matrix products on the Apple Silicon AMX coprocessor: about 2× faster on an M2. Uses gemm's experimental support for undocumented instructions; macOS only |
-| `metal` / `wgpu` / `cuda` | | GPU backends; create the device with `Device::metal(Default::default())` etc. |
+| `metal` / `wgpu` / `cuda` | | GPU backends; create the device with `Device::metal()` etc. |
 | `wav` | yes | `audio::read_wav`, `Transcriber::transcribe_file` (via `hound`) |
 | `embedded-tokenizer` | yes | `Tokenizer::embedded()` (272 KB SentencePiece model) |
 | `serde` | | `Serialize` for `Transcript`, `Segment`, `Language` |

@@ -165,7 +165,7 @@ fn main() {
             reports: Vec::new(),
         }
     });
-    run(&Device::metal(Default::default()), weights, &wav);
+    run(&Device::metal(), weights, &wav);
     let (seen, reports) =
         MODE.with(
             |m| match std::mem::replace(&mut *m.borrow_mut(), Mode::Idle) {

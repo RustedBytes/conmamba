@@ -88,7 +88,7 @@ impl DeviceKind {
             #[cfg(feature = "flex")]
             Self::Flex => Device::flex(),
             #[cfg(feature = "metal")]
-            Self::Metal => Device::metal(Default::default()),
+            Self::Metal => Device::metal(),
             #[cfg(feature = "wgpu")]
             Self::Wgpu => Device::wgpu(Default::default()),
             #[cfg(feature = "cuda")]

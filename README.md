@@ -129,6 +129,8 @@ runs of the real-time factor (processing time / audio length, lower is faster). 
   `flex` + `apple-amx` 0.124 → 0.098, peak RSS with AMX 1.03 → 0.82 GB; 10 s: 0.28 → 0.26 and 0.13 → 0.11. Output
   is unchanged (max abs diff ≤ 1.9e-4 against the quadratic 0.22 reference, same argmax on every frame). The table
   above was measured on 0.22.1.
+  `metal` on 0.23 (Burn's own Metal runtime now, `Device::metal()`): 10 s RTF 0.11 (0.21 on 0.22.1); 30 s varied
+  from 0.23 to 0.41 between runs on this 8 GB machine. Same argmax on every frame, max abs diff ≤ 1e-3.
 - Where the time goes on `flex` (30 s, `op_profile`, before the scan rewrite): linear layers 33%, the second
   front-end convolution (768 → 768 channels, 3 × 3, stride 2, about 150 GFLOP per 30 s) 30%, the quadratic scan
   about 20%. All of it is matrix products, so `apple-amx`, which runs them on the matrix coprocessor, halves the
@@ -146,7 +148,8 @@ conv runs before any dense-bias conv of the same shape in the process (a dense-b
 right), which points at the kernel cache. Before rewrite 5, every Attentive Mamba layer's local-attention conv hit
 it and Metal transcripts were wrong ("The Q Bwn Fox"); flex was not affected.
 
-Reported as [tracel-ai/burn#7034](https://github.com/tracel-ai/burn/issues/7034). Repro:
+Reported as [tracel-ai/burn#7034](https://github.com/tracel-ai/burn/issues/7034). Still reproduces on 0.23.0-pre.4 at this
+shape (`expanded` alone: 608,902 of 609,024 outputs wrong; `dense expanded`: correct). Repro:
 `cargo run --release -p conmamba-devtools --bin conv_repro -- none expanded`.
 
 ### Profiling

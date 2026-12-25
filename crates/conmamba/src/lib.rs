@@ -71,7 +71,7 @@ pub use transcriber::{Transcriber, Transcript};
 
 /// The Burn version this crate is built on, for constructing devices and tensors.
 pub use burn;
-/// A compute device (backend and device index), e.g. `Device::default()` or `Device::metal(Default::default())`.
+/// A compute device (backend and device index), e.g. `Device::default()` or `Device::metal()`.
 pub use burn::tensor::Device;
 
 /// Sample rate the model expects, in Hz.
