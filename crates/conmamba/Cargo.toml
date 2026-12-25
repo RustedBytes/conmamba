@@ -1,0 +1,53 @@
+[package]
+name = "conmamba"
+description = "Ukrainian, Russian and English speech recognition (ConMamba-uk CTC model) in pure Rust with Burn"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/conmamba"
+readme = "README.md"
+keywords = ["speech-recognition", "asr", "ukrainian", "burn", "mamba"]
+categories = ["multimedia::audio", "science", "text-processing"]
+# The model code is generated (see conmamba-convert); weights are downloaded separately.
+include = ["src/**/*.rs", "assets/tokenizer.model", "examples/**/*.rs", "tests/**/*.rs", "README.md", "LICENSE"]
+
+[features]
+default = ["flex", "wav", "embedded-tokenizer"]
+# Compute backends (several can be enabled; pick one at run time with a `Device`).
+# Pure-Rust CPU backend, no system dependencies.
+flex = ["burn/flex"]
+# Apple GPUs through Metal.
+metal = ["burn/metal"]
+# Any GPU through wgpu (Vulkan, Metal, DirectX 12).
+wgpu = ["burn/wgpu"]
+# NVIDIA GPUs through CUDA.
+cuda = ["burn/cuda"]
+# Reading WAV files (`audio::read_wav`, `Transcriber::transcribe_file`).
+wav = ["dep:hound"]
+# Ship the SentencePiece tokenizer inside the crate (`Tokenizer::embedded`, 272 KB).
+embedded-tokenizer = []
+# `Serialize` for transcripts, segments and languages.
+serde = ["dep:serde"]
+
+[dependencies]
+burn = { workspace = true, features = ["std", "signal"] }
+burn-store = { workspace = true }
+thiserror = { workspace = true }
+hound = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+
+[dev-dependencies]
+anyhow = { workspace = true }
+
+[[example]]
+name = "transcribe"
+required-features = ["wav", "embedded-tokenizer", "flex"]
+
+[package.metadata.docs.rs]
+features = ["serde", "wav", "embedded-tokenizer", "flex"]
+no-default-features = true
+
+[lints]
+workspace = true

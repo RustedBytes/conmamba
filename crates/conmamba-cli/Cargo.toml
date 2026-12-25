@@ -1,0 +1,32 @@
+[package]
+name = "conmamba-cli"
+description = "Command-line speech recognition for Ukrainian, Russian and English with the conmamba crate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["speech-recognition", "asr", "ukrainian", "cli", "burn"]
+categories = ["command-line-utilities", "multimedia::audio"]
+
+[[bin]]
+name = "conmamba"
+path = "src/main.rs"
+
+[features]
+default = ["flex"]
+flex = ["conmamba/flex"]
+metal = ["conmamba/metal"]
+wgpu = ["conmamba/wgpu"]
+cuda = ["conmamba/cuda"]
+
+[dependencies]
+conmamba = { workspace = true, features = ["wav", "embedded-tokenizer", "serde"] }
+anyhow = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Copy of the generated model with `probe!(name);` after every top-level `let name = ...;`
-in each forward(), for inference/examples/backend_diff.rs.
+in each forward(), for conmamba-devtools/src/bin/backend_diff.rs.
 
-usage: instrument_probes.py model/conmamba.rs OUT.rs
+usage: instrument_probes.py crates/conmamba/src/generated/conmamba.rs OUT.rs
 """
 import re, sys
 src, dst = sys.argv[1:3]

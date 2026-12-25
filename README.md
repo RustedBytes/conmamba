@@ -1,55 +1,73 @@
 # conmamba-rust
 
 Run [ConMamba-uk-107M-long](https://huggingface.co/Yehor/conmamba-uk-107m-long) (Ukrainian/Russian/English
-CTC speech recognition) in pure Rust with [Burn](https://burn.dev), no ONNX Runtime.
+CTC speech recognition) in pure Rust with [Burn](https://burn.dev), no ONNX Runtime or Python.
 
-| Crate | Binary | What it does |
+| Crate | Kind | What it does |
 |---|---|---|
-| `converter/` | `conmamba-convert` | `onnx/model.int8w32.onnx` → `model/conmamba.rs` (Burn code) + `model/conmamba.bpk` (weights), with `burn-onnx` |
-| `inference/` | `conmamba-infer` | compiles in the generated model; WAV in, greedy CTC transcript with `<uk>`/`<ru>`/`<en>` tags out |
+| [`conmamba`](crates/conmamba) | library | the model, audio helpers, tokenizer and CTC decoding: `Transcriber::transcribe(&[f32]) -> Transcript` |
+| [`conmamba-cli`](crates/conmamba-cli) | binary `conmamba` | WAV files in; text, per-language segments with times, or JSON Lines out |
+| [`conmamba-convert`](crates/conmamba-convert) | binary | `onnx/model.int8w32.onnx` → Burn code + `conmamba.bpk` weights, with `burn-onnx` |
+| `conmamba-devtools` | binaries, not published | `backend_diff` (layer-by-layer backend comparison), `conv_repro` (Metal bug repro) |
 
-## Usage
+The generated network code is checked in (`crates/conmamba/src/generated/conmamba.rs`), so the library builds
+without the converter. The weights (430 MB) are downloaded separately.
+
+**License:** the code is Apache-2.0. The model weights are licensed for **research use only** (see the
+[model card](https://huggingface.co/Yehor/conmamba-uk-107m-long)).
+
+## Use the library
+
+```toml
+[dependencies]
+conmamba = { git = "https://github.com/RustedBytes/conmamba-rust" }   # or "0.1" from crates.io
+```
+
+```rust
+use conmamba::{ConMamba, Device, Tokenizer, Transcriber};
+
+let model = ConMamba::from_file("conmamba.bpk", &Device::default())?;
+let transcriber = Transcriber::new(model, Tokenizer::embedded()?)?;
+let transcript = transcriber.transcribe(&samples)?; // 16 kHz mono f32
+for s in &transcript.segments {
+    println!("[{:.2}-{:.2}] {:?} {}", s.start, s.end, s.language, s.text);
+}
+```
+
+Cargo features: `flex` (pure-Rust CPU, default), `metal`, `wgpu`, `cuda`, `wav` (default), `embedded-tokenizer`
+(default), `serde`. See [crates/conmamba/README.md](crates/conmamba/README.md).
+
+## Use the command line
 
 ```sh
-# 1. Model and tokenizer (the repository is private: set HF_TOKEN)
-hf download Yehor/conmamba-uk-107m-long onnx/model.int8w32.onnx tokenizer.model --local-dir .
-
-# 2. Convert (writes model/conmamba.rs and model/conmamba.bpk, ~430 MB)
-cargo run --release -p conmamba-convert -- onnx/model.int8w32.onnx --out-dir model
-
-# 3. Build and transcribe 16 kHz WAV files
-cargo run --release -p conmamba-infer -- audio.wav --tokenizer tokenizer.model --verbose
+hf download Yehor/conmamba-uk-107m-long-burn conmamba.bpk --local-dir .
+cargo run --release -p conmamba-cli -- audio.wav                       # CPU
+cargo run --release -p conmamba-cli --features metal -- -d metal -f segments audio.wav
 ```
 
 ```
 audio.wav	<uk> Добрий день сьогодні ми перевіряємо розпізнавання мовлення українською мовою.
 ```
 
-The inference crate's `build.rs` includes `model/conmamba.rs` (or `$CONMAMBA_MODEL_DIR/conmamba.rs`), so run the
-converter before building it.
+Audio must be 16 kHz WAV (int or float samples; channels are averaged): `ffmpeg -i in.mp3 -ar 16000 -ac 1 out.wav`.
+`--max-seconds 30` sets the longest piece fed to the model at once: the exported graph computes the Mamba scan in
+quadratic form (memory grows with the square of the length), so longer recordings are cut at the quietest 50 ms of
+the last 5 s before the limit. For best accuracy cut at pauses yourself (e.g. with a VAD) so each piece gets its
+own language tag. All options: [crates/conmamba-cli/README.md](crates/conmamba-cli/README.md).
 
-### Options
+## Regenerate the model code and weights
 
-`conmamba-infer`:
-- `--weights model/conmamba.bpk`, `--tokenizer tokenizer.model`
-- `--device flex|cpu|metal|wgpu|cuda`: backends are cargo features of `conmamba-infer` (`flex`, the pure-Rust CPU
-  backend, is the default). Example: `cargo run --release -p conmamba-infer --features metal -- --device metal ...`
-- `--max-seconds 30`: the exported graph computes the Mamba scan in quadratic form (memory grows with the square of
-  the length), so longer recordings are cut into pieces at the quietest 50 ms of the last 5 s before the limit.
-  `0` feeds whole files. For best accuracy cut at pauses yourself (e.g. with a VAD) so each piece gets its own
-  language tag.
-- `--dump-log-probs DIR`: write the raw log-probabilities (frames x 1804 float32) for comparison with ONNX Runtime.
-
-Audio must be 16 kHz WAV (int or float samples; channels are averaged). Resample with
-`ffmpeg -i in.mp3 -ar 16000 -ac 1 out.wav`.
-
-`conmamba-convert`: `--out-dir`, `--embed-weights` (weights inside the generated code), `--save-rewritten FILE`
-(the standard-ops ONNX handed to burn-onnx), `--debug-graph`, `--no-simplify`, `-v`/`-vv`.
+```sh
+# The source repository is private: set HF_TOKEN
+hf download Yehor/conmamba-uk-107m-long onnx/model.int8w32.onnx --local-dir .
+cargo run --release -p conmamba-convert -- onnx/model.int8w32.onnx --out-dir model
+cp model/conmamba.rs crates/conmamba/src/generated/conmamba.rs   # model/conmamba.bpk is the weights file
+```
 
 ## What the converter rewrites
 
 burn-onnx 0.22 cannot import four constructs of this export, and a fifth trips a Burn Metal bug, so the converter
-rewrites the ONNX graph first (`converter/src/rewrite.rs`). All rewrites are exact:
+rewrites the ONNX graph first (`crates/conmamba-convert/src/rewrite.rs`). All rewrites are exact:
 
 | Construct | Rewrite |
 |---|---|
@@ -65,7 +83,7 @@ level 4, which also rounds activations to int8 per block.
 
 ## Verification
 
-On three synthetic clips (uk, ru, en; 2.5-5.4 s), log-probabilities from `conmamba-infer` (flex backend) against
+On three synthetic clips (uk, ru, en; 2.5-5.4 s), log-probabilities from the library (flex backend; `conmamba --dump-log-probs`) against
 ONNX Runtime 1.32.0 on CPU:
 
 | Reference | max abs diff | mean abs diff | argmax agreement |
@@ -76,7 +94,7 @@ ONNX Runtime 1.32.0 on CPU:
 
 ## Backends and speed
 
-Apple M2 (8 cores, 8 GB), release build, clips of 5, 10 and 30 s (30 s is the default `--max-seconds` piece), one
+Apple M2 (8 cores, 8 GB), release build, clips of 5, 10 and 30 s (30 s is the default piece length), one
 warm-up run then 3 timed runs in the same process; median real-time factor (processing time / audio length):
 
 | Backend | 5 s | 10 s | 30 s | Peak RSS | Matches flex |
@@ -98,17 +116,18 @@ conv runs before any dense-bias conv of the same shape in the process (a dense-b
 right), which points at the kernel cache. Before rewrite 5, every Attentive Mamba layer's local-attention conv hit
 it and Metal transcripts were wrong ("The Q Bwn Fox"); flex was not affected.
 
-Repro: `cargo run --release -p conmamba-infer --features flex,metal --example conv_repro -- none expanded`.
+Reported as [tracel-ai/burn#7034](https://github.com/tracel-ai/burn/issues/7034). Repro:
+`cargo run --release -p conmamba-devtools --bin conv_repro -- none expanded`.
 
 ### Comparing backends layer by layer
 
-`inference/examples/backend_diff.rs` runs an instrumented copy of the generated model on flex and Metal and lists
-the first intermediate tensors that differ (this is how the conv bug was found):
+`crates/conmamba-devtools/src/bin/backend_diff.rs` runs an instrumented copy of the generated model on flex and
+Metal and lists the first intermediate tensors that differ (this is how the conv bug was found):
 
 ```sh
-python3 tools/instrument_probes.py model/conmamba.rs /tmp/conmamba_probed.rs
+python3 crates/conmamba-devtools/instrument_probes.py crates/conmamba/src/generated/conmamba.rs /tmp/conmamba_probed.rs
 CONMAMBA_PROBED_RS=/tmp/conmamba_probed.rs \
-  cargo run --release -p conmamba-infer --features flex,metal --example backend_diff -- model/conmamba.bpk audio.wav
+  cargo run --release -p conmamba-devtools --features backend-diff --bin backend_diff -- conmamba.bpk audio.wav
 ```
 
 It holds one trace (as f32) at a time; peak memory is about 0.65 GB for 2.5 s of audio and 1.8 GB for 5.4 s.
@@ -116,5 +135,7 @@ It holds one trace (as f32) at a time; peak memory is about 0.65 GB for 2.5 s of
 ## Tests
 
 ```sh
-cargo test --release   # needs model/conmamba.rs to exist (the inference crate includes it)
+cargo test --release                       # unit tests and doctests, no weights needed
+CONMAMBA_WEIGHTS=conmamba.bpk CONMAMBA_TEST_WAV=speech.wav \
+  cargo test --release -p conmamba --test model -- --ignored   # runs the real model
 ```

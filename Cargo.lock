@@ -1328,6 +1328,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "conmamba"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "burn",
+ "burn-store",
+ "hound",
+ "serde",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "conmamba-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "conmamba",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "conmamba-convert"
 version = "0.1.0"
 dependencies = [
@@ -1339,14 +1362,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "conmamba-infer"
+name = "conmamba-devtools"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "burn",
  "burn-store",
- "clap",
- "hound",
+ "conmamba",
 ]
 
 [[package]]

@@ -45,15 +45,15 @@ const DT_UINT8: i32 = 2;
 const DT_INT64: i32 = 7;
 
 #[derive(Debug, Default)]
-pub struct Report {
-    pub matmul_nbits: usize,
-    pub split_to_sequence: usize,
-    pub dft_length: usize,
-    pub clip_bounds: usize,
-    pub zero_conv_bias: usize,
+pub(crate) struct Report {
+    pub(crate) matmul_nbits: usize,
+    pub(crate) split_to_sequence: usize,
+    pub(crate) dft_length: usize,
+    pub(crate) clip_bounds: usize,
+    pub(crate) zero_conv_bias: usize,
 }
 
-pub fn rewrite(model: &mut ModelProto) -> Result<Report> {
+pub(crate) fn rewrite(model: &mut ModelProto) -> Result<Report> {
     let graph = model.graph.as_mut().context("model has no graph")?;
     let report = Report {
         matmul_nbits: rewrite_matmul_nbits(graph)?,

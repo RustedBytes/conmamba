@@ -1,0 +1,28 @@
+[package]
+name = "conmamba-devtools"
+description = "Developer tools: compare Burn backends layer by layer, Metal conv bias repro"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+# backend_diff includes an instrumented copy of the generated model (see its docs).
+backend-diff = []
+
+[dependencies]
+burn = { workspace = true, features = ["std", "signal", "flex", "metal"] }
+burn-store = { workspace = true }
+conmamba = { workspace = true, features = ["wav"] }
+
+[[bin]]
+name = "backend_diff"
+required-features = ["backend-diff"]
+
+[[bin]]
+name = "conv_repro"
+
+[lints]
+workspace = true

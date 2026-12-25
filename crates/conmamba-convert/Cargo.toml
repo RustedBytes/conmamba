@@ -1,0 +1,21 @@
+[package]
+name = "conmamba-convert"
+description = "Convert the ConMamba-uk ONNX speech recognition model to Burn code and weights with burn-onnx"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["onnx", "burn", "speech-recognition", "converter", "mamba"]
+categories = ["command-line-utilities", "science"]
+
+[dependencies]
+burn-onnx = { workspace = true }
+onnx-ir = { workspace = true }
+anyhow = { workspace = true }
+clap = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[lints]
+workspace = true

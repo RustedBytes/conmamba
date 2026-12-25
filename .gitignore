@@ -2,5 +2,7 @@
 /model
 /generated
 *.onnx
+*.onnx_data
 *.bpk
-tokenizer.model
+# Downloaded copies; the library's embedded copy lives in crates/conmamba/assets/.
+/tokenizer.model

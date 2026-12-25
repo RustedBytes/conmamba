@@ -4,10 +4,11 @@
 //! The instrumented copy has `probe!(name);` after each top-level `let` of every `forward`:
 //!
 //! ```sh
-//! python3 tools/instrument_probes.py model/conmamba.rs /tmp/conmamba_probed.rs
+//! python3 crates/conmamba-devtools/instrument_probes.py \
+//!     crates/conmamba/src/generated/conmamba.rs /tmp/conmamba_probed.rs
 //! CONMAMBA_PROBED_RS=/tmp/conmamba_probed.rs \
-//!     cargo run --release -p conmamba-infer --features flex,metal --example backend_diff -- \
-//!     model/conmamba.bpk audio.wav [relative-threshold, default 1e-3]
+//!     cargo run --release -p conmamba-devtools --features backend-diff --bin backend_diff -- \
+//!     conmamba.bpk audio.wav [relative-threshold, default 1e-3]
 //! ```
 //!
 //! The flex run is recorded first (as f32) and its model dropped; the Metal run is compared
@@ -17,10 +18,6 @@ use std::cell::RefCell;
 
 use burn::tensor::kind::Basic;
 use burn::tensor::{DType, Device, Int, Tensor, TensorData};
-
-#[path = "../src/audio.rs"]
-#[allow(dead_code)]
-mod audio;
 
 struct Record {
     name: &'static str,
@@ -45,7 +42,7 @@ thread_local! {
     static MODE: RefCell<Mode> = const { RefCell::new(Mode::Idle) };
 }
 
-pub trait Probe {
+trait Probe {
     fn probe(&self, _name: &'static str) {}
 }
 
@@ -131,7 +128,7 @@ macro_rules! probe {
     };
 }
 
-#[allow(clippy::all, unused, non_snake_case)]
+#[allow(clippy::all, unused, non_snake_case, unreachable_pub, rust_2018_idioms)]
 mod model {
     include!(env!("CONMAMBA_PROBED_RS"));
 }
@@ -148,7 +145,7 @@ fn run(device: &Device, weights: &str, wav: &[f32]) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let weights = &args[1];
-    let wav = audio::read_wav(std::path::Path::new(&args[2])).unwrap();
+    let wav = conmamba::audio::read_wav(&args[2]).expect("cannot read the WAV file");
     let threshold: f64 = args.get(3).map_or(1e-3, |s| s.parse().unwrap());
 
     MODE.with(|m| *m.borrow_mut() = Mode::Record(Vec::new()));

@@ -1,25 +1,48 @@
 [workspace]
 resolver = "3"
-members = ["converter", "inference"]
+members = [
+    "crates/conmamba",
+    "crates/conmamba-cli",
+    "crates/conmamba-convert",
+    "crates/conmamba-devtools",
+]
+# `cargo build` / `cargo test` at the root skip the unpublished developer tools.
+default-members = ["crates/conmamba", "crates/conmamba-cli", "crates/conmamba-convert"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.95"
 license = "Apache-2.0"
+repository = "https://github.com/RustedBytes/conmamba-rust"
 
 [workspace.dependencies]
+conmamba = { version = "0.1.0", path = "crates/conmamba", default-features = false }
 burn = { version = "0.22.1", default-features = false }
-burn-onnx = { version = "0.22.0" }
-burn-store = { version = "0.22.1" }
-clap = { version = "4", features = ["derive"] }
+burn-onnx = "0.22.0"
+burn-store = "0.22.1"
+onnx-ir = "0.22.0"
 anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+hound = "3.5.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing-subscriber = "0.3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
 
 [profile.release]
-debug = false
 lto = "thin"
 codegen-units = 16
 
-# The generated model is one very large file; optimise dependencies even in dev builds
-# so that `cargo run` without --release is not unusably slow.
+# The generated model is one very large file; optimise dependencies even in dev builds so
+# that `cargo run` without --release is not unusably slow.
 [profile.dev.package."*"]
 opt-level = 3
