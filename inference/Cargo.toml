@@ -13,7 +13,7 @@ flex = ["burn/flex"]
 metal = ["burn/metal"]
 wgpu = ["burn/wgpu"]
 cuda = ["burn/cuda"]
-# CubeCL CPU backend (JIT, usually faster than flex on large inputs).
+# CubeCL CPU backend. Does not build with burn 0.22.1 (cubecl-llvm vs pliron-llvm 0.19).
 cpu = ["burn/cpu"]
 
 [dependencies]
@@ -22,3 +22,12 @@ burn-store = { workspace = true }
 clap = { workspace = true }
 anyhow = { workspace = true }
 hound = "3.5.1"
+
+# Debugging tools comparing the flex and Metal backends; see the README.
+[[example]]
+name = "backend_diff"
+required-features = ["flex", "metal"]
+
+[[example]]
+name = "conv_repro"
+required-features = ["flex", "metal"]

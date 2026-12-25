@@ -131,8 +131,12 @@ fn stage_input(onnx: &Path, staging: &Path) -> Result<PathBuf> {
     drop(bytes);
     let report = rewrite::rewrite(&mut model)?;
     eprintln!(
-        "rewrote {} MatMulNBits -> MatMul, {} dynamic SplitToSequence -> Split, {} DFT dft_length, {} infinite Clip bounds",
-        report.matmul_nbits, report.split_to_sequence, report.dft_length, report.clip_bounds
+        "rewrote {} MatMulNBits -> MatMul, {} dynamic SplitToSequence -> Split, {} DFT dft_length, {} infinite Clip bounds, {} zero Conv biases",
+        report.matmul_nbits,
+        report.split_to_sequence,
+        report.dft_length,
+        report.clip_bounds,
+        report.zero_conv_bias
     );
     let staged = staging.join(format!("{MODEL_NAME}.onnx"));
     std::fs::write(&staged, model.write_to_bytes()?)

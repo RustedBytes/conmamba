@@ -28,6 +28,12 @@
 //! 4. `Clip` with an infinite constant bound (`clamp(min=0)` exports `max = inf`). burn-onnx
 //!    writes bounds as float literals and cannot write infinity; an infinite bound is the same
 //!    as no bound, so the input is dropped.
+//!
+//! 5. `Conv` whose bias is a zero scalar broadcast to the channel count
+//!    (`Expand(Cast(0), [C])`, how PyTorch exports a convolution without bias). Adding zero
+//!    changes nothing, so the bias input is dropped. Besides saving work, this avoids a
+//!    Burn Metal (0.22.1) bug: its convolution reads an *expanded* (stride-0) bias as if it
+//!    were dense, so all channels but the first get the wrong (out-of-bounds) bias values.
 
 use std::collections::{HashMap, HashSet};
 
@@ -44,6 +50,7 @@ pub struct Report {
     pub split_to_sequence: usize,
     pub dft_length: usize,
     pub clip_bounds: usize,
+    pub zero_conv_bias: usize,
 }
 
 pub fn rewrite(model: &mut ModelProto) -> Result<Report> {
@@ -53,6 +60,7 @@ pub fn rewrite(model: &mut ModelProto) -> Result<Report> {
         split_to_sequence: rewrite_dynamic_split_to_sequence(graph)?,
         dft_length: drop_redundant_dft_length(graph),
         clip_bounds: drop_infinite_clip_bounds(graph),
+        zero_conv_bias: drop_zero_conv_bias(graph),
     };
     drop_unused_initializers(graph);
     Ok(report)
@@ -493,6 +501,38 @@ fn drop_infinite_clip_bounds(graph: &mut GraphProto) -> usize {
     edits.len()
 }
 
+fn drop_zero_conv_bias(graph: &mut GraphProto) -> usize {
+    let targets: Vec<usize> = {
+        let g: &GraphProto = graph;
+        let producer: HashMap<&str, &NodeProto> = g
+            .node
+            .iter()
+            .flat_map(|n| n.output.iter().map(move |o| (o.as_str(), n)))
+            .collect();
+        let inits: HashMap<&str, &TensorProto> =
+            g.initializer.iter().map(|t| (t.name.as_str(), t)).collect();
+        let is_zero = |name: &str| -> bool {
+            // A broadcast scalar: Expand(scalar, shape); otherwise a plain constant scalar.
+            let scalar = match producer.get(name) {
+                Some(n) if n.op_type == "Expand" => n.input[0].as_str(),
+                _ => name,
+            };
+            float_scalar(scalar, &producer, &inits) == Some(0.0)
+        };
+        g.node
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.op_type == "Conv" && n.domain.is_empty())
+            .filter(|(_, n)| n.input.get(2).is_some_and(|b| !b.is_empty() && is_zero(b)))
+            .map(|(i, _)| i)
+            .collect()
+    };
+    for &i in &targets {
+        graph.node[i].input.truncate(2);
+    }
+    targets.len()
+}
+
 /// Value of a float scalar constant, looking through float -> float `Cast`s.
 fn float_scalar(
     name: &str,
@@ -690,6 +730,44 @@ mod tests {
             let zp = if k < 16 { 3.0 } else { 9.0 };
             assert_eq!(v, (k % 16) as f32 - zp, "k = {k}");
         }
+    }
+
+    #[test]
+    fn drops_expanded_zero_conv_bias_only() {
+        let mut g = GraphProto::new();
+        g.initializer
+            .push(tensor("zero", DT_FLOAT, &[], 0f32.to_le_bytes().to_vec()));
+        g.initializer
+            .push(tensor("one", DT_FLOAT, &[], 1f32.to_le_bytes().to_vec()));
+        g.initializer
+            .push(tensor("shape", DT_INT64, &[1], 4i64.to_le_bytes().to_vec()));
+        g.node.push(simple_node(
+            "e0",
+            "Expand",
+            vec!["zero".into(), "shape".into()],
+            vec!["b0".into()],
+        ));
+        g.node.push(simple_node(
+            "e1",
+            "Expand",
+            vec!["one".into(), "shape".into()],
+            vec!["b1".into()],
+        ));
+        g.node.push(simple_node(
+            "c0",
+            "Conv",
+            vec!["x".into(), "w".into(), "b0".into()],
+            vec!["y0".into()],
+        ));
+        g.node.push(simple_node(
+            "c1",
+            "Conv",
+            vec!["x".into(), "w".into(), "b1".into()],
+            vec!["y1".into()],
+        ));
+        assert_eq!(drop_zero_conv_bias(&mut g), 1);
+        assert_eq!(g.node[2].input.len(), 2);
+        assert_eq!(g.node[3].input.len(), 3);
     }
 
     #[test]
