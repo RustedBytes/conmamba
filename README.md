@@ -34,6 +34,7 @@ for s in &transcript.segments {
 }
 ```
 
+Burn is pinned to the pre-release `=0.23.0-pre.4` (faster CPU backend than 0.22; see [Backends and speed](#backends-and-speed)).
 Cargo features: `flex` (pure-Rust CPU, default), `apple-amx` (flex on the Apple Silicon matrix coprocessor, about 2×
 faster), `metal`, `wgpu`, `cuda`, `wav` (default), `embedded-tokenizer`
 (default), `serde`. See [crates/conmamba/README.md](crates/conmamba/README.md).
@@ -124,6 +125,10 @@ runs of the real-time factor (processing time / audio length, lower is faster). 
 | `metal` (GPU) | | 0.214 | 0.206 | | (GPU memory not counted) | max abs diff ≤ 1.6e-3, same argmax |
 | `cpu` (CubeCL) | | | | | | does not build |
 
+- Burn 0.23 (`=0.23.0-pre.4`, used now) against 0.22.1, same session, 30 s piece: `flex` RTF 0.296 → 0.258,
+  `flex` + `apple-amx` 0.124 → 0.098, peak RSS with AMX 1.03 → 0.82 GB; 10 s: 0.28 → 0.26 and 0.13 → 0.11. Output
+  is unchanged (max abs diff ≤ 1.9e-4 against the quadratic 0.22 reference, same argmax on every frame). The table
+  above was measured on 0.22.1.
 - Where the time goes on `flex` (30 s, `op_profile`, before the scan rewrite): linear layers 33%, the second
   front-end convolution (768 → 768 channels, 3 × 3, stride 2, about 150 GFLOP per 30 s) 30%, the quadratic scan
   about 20%. All of it is matrix products, so `apple-amx`, which runs them on the matrix coprocessor, halves the

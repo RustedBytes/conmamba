@@ -18,10 +18,10 @@ repository = "https://github.com/RustedBytes/conmamba-rust"
 
 [workspace.dependencies]
 conmamba = { version = "0.1.0", path = "crates/conmamba", default-features = false }
-burn = { version = "0.22.1", default-features = false }
-burn-onnx = "0.22.0"
-burn-store = "0.22.1"
-onnx-ir = "0.22.0"
+burn = { version = "=0.23.0-pre.4", default-features = false }
+burn-onnx = "=0.23.0-pre.4"
+burn-store = "=0.23.0-pre.4"
+onnx-ir = "=0.23.0-pre.4"
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
 regex = { version = "1", default-features = false, features = ["std", "unicode-perl"] }
