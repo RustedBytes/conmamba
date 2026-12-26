@@ -292,7 +292,11 @@ fn return_decay_rate(pieces: &mut [Piece<'_>], ex: &str) -> Result<String> {
 /// Follows `reshape(expand(unsqueeze(input)))` from a per-head copy of `B` or `C` back to the
 /// single-group input `[b, T, 1, N]`.
 fn group_input(func: &Func<'_>, per_head: &str) -> Result<String> {
-    let [expanded, _shape] = func.expect(per_head, r"NAMEID\.reshape\(ID\)")?;
+    let [expanded, _shape] = func.expect(
+        per_head,
+        // Newer burn-onnx wraps runtime shapes in `ZeroDimPlaceholders` (ONNX `0` = keep the dim).
+        r"NAMEID\.reshape\((?:burn::tensor::ZeroDimPlaceholders\()?ID\)?\)",
+    )?;
     let [unsqueezed] = func.expect(&expanded, r"NAME\{.*?ID\.expand\(shape\)\}")?;
     let [input] = func.expect(&unsqueezed, r"NAMEID\.unsqueeze_dims::<5>\(&\[3\]\)")?;
     Ok(input)
