@@ -231,8 +231,9 @@ with these weights; this port has not been evaluated on FLEURS itself.
 
 ```sh
 cargo test --release                                   # unit tests and doctests, no weights needed
-CONMAMBA_WEIGHTS=conmamba.bpk CONMAMBA_TEST_WAV=speech.wav \
-  cargo test --release -p conmamba --test model -- --ignored    # runs the real model
+# Runs the real model. Use absolute paths: tests run in the crate's directory.
+CONMAMBA_WEIGHTS=$PWD/conmamba.bpk CONMAMBA_TEST_WAV=$PWD/speech.wav \
+  cargo test --release -p conmamba --test model -- --ignored
 cargo build --profile profiling -p conmamba-cli        # release code with line tables, for profilers
 ```
 
@@ -267,8 +268,8 @@ It is how the Metal convolution bug below was found.
   *expanded* (stride-0) bias, Metal's `conv1d` gives wrong results unless a dense-bias convolution of the same shape
   ran first in the process. Before the bias rewrite, Metal transcripts of this model were garbled ("The Q Bwn
   Fox"). The model is not affected now, since its zero biases are dropped. At the model's shape the bug still
-  reproduces on 0.23.0-pre.4 (608,902 of 609,024 outputs wrong); according to the discussion on the issue, a fix was
-  merged into Burn's `main` after that release. Repro:
+  reproduces on 0.23.0-pre.4 (608,902 of 609,024 outputs wrong) and is fixed on Burn's `main` (checked at
+  696b17b52: no output differs), so it should be gone in the next pre-release. Repro:
   `cargo run --release -p conmamba-devtools --bin conv_repro -- none expanded`.
 - **Burn is pinned to a pre-release** (`=0.23.0-pre.4`), because it is faster than 0.22 and pre-releases can break
   between versions.

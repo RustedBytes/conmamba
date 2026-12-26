@@ -1,7 +1,8 @@
-//! Runs the real model. Needs the weights, so it is ignored by default:
+//! Runs the real model. Needs the weights, so it is ignored by default. Give absolute paths:
+//! tests run in the crate's directory.
 //!
 //! ```sh
-//! CONMAMBA_WEIGHTS=conmamba.bpk CONMAMBA_TEST_WAV=speech.wav \
+//! CONMAMBA_WEIGHTS=$PWD/conmamba.bpk CONMAMBA_TEST_WAV=$PWD/speech.wav \
 //!     cargo test --release -p conmamba --test model -- --ignored
 //! ```
 
