@@ -26,9 +26,18 @@ struct Piece {
 }
 
 /// The model's SentencePiece vocabulary (1801 pieces; piece 0 is the CTC blank).
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Tokenizer {
     pieces: Vec<Piece>,
+}
+
+/// Shows the number of pieces, not all of them.
+impl std::fmt::Debug for Tokenizer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tokenizer")
+            .field_with("pieces", |f| write!(f, "{} pieces", self.pieces.len()))
+            .finish()
+    }
 }
 
 impl Tokenizer {

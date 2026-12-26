@@ -46,7 +46,14 @@ macro_rules! probe {
     }};
 }
 
-#[allow(clippy::all, unused, non_snake_case, unreachable_pub, rust_2018_idioms)]
+#[allow(
+    clippy::all,
+    unused,
+    non_snake_case,
+    unreachable_pub,
+    rust_2018_idioms,
+    reason = "instrumented copy of generated code"
+)]
 mod model {
     include!(env!("CONMAMBA_PROBED_RS"));
 }
@@ -97,7 +104,7 @@ fn main() {
         e.1 += 1;
     }
     let mut kinds: Vec<_> = by_kind.into_iter().collect();
-    kinds.sort_by(|a, b| b.1.0.cmp(&a.1.0));
+    kinds.sort_by_key(|&(_, (d, _))| std::cmp::Reverse(d));
     let secs = n as f64 / 16_000.0;
     println!(
         "audio {secs:.1} s, forward {total:.2?} (RTF {:.3}), probed {measured:.2?}",
@@ -112,7 +119,7 @@ fn main() {
         );
     }
     let mut names: Vec<_> = by_name.into_iter().collect();
-    names.sort_by(|a, b| b.1.cmp(&a.1));
+    names.sort_by_key(|&(_, d)| std::cmp::Reverse(d));
     println!("\nslowest statements:");
     for (name, d) in names.iter().take(25) {
         println!("{name:<28} {:>9.1} ms", d.as_secs_f64() * 1e3);

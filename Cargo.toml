@@ -12,7 +12,7 @@ default-members = ["crates/conmamba", "crates/conmamba-cli", "crates/conmamba-co
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.101"
 license = "Apache-2.0"
 repository = "https://github.com/RustedBytes/conmamba-rust"
 
@@ -42,6 +42,16 @@ all = { level = "warn", priority = -1 }
 [profile.release]
 lto = "thin"
 codegen-units = 16
+# Rust 1.101: no absolute build paths (home directory, registry location) in the binaries;
+# panic messages show `./crates/...` and `/cargo/registry/...` instead.
+trim-paths = "object"
+
+# `cargo build --profile profiling`: release code with line tables and real paths, for
+# Instruments, `perf` or flamegraphs (`target/profiling/`).
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+trim-paths = "none"
 
 # The generated model is one very large file; optimise dependencies even in dev builds so
 # that `cargo run` without --release is not unusably slow.

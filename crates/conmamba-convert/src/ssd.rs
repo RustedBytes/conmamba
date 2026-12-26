@@ -33,6 +33,7 @@
 
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 use anyhow::{Context, Result, bail};
 use regex::Regex;
@@ -110,15 +111,28 @@ enum Decay {
 
 const CLONE: &str = r"(?:\.clone\(\))?";
 
+/// Compiles a fixed pattern once, on first use.
+macro_rules! static_regex {
+    ($name:ident = $pattern:expr) => {
+        static $name: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new($pattern).expect("valid pattern"));
+    };
+}
+
+// `let e4: Tensor<4> = Tensor::einsum("btsh,bshp->bthp", [m42.into(), x.into()]);`, compacted.
+static_regex!(
+    EINSUM4 = r#"^let(\w+):Tensor<4>=Tensor::einsum\("btsh,bshp->bthp",\[(\w+)\.into\(\),(\w+)\.into\(\)\],?\);$"#
+);
+// A tuple return type at the end of a function signature.
+static_regex!(TUPLE_RETURN = r"->\s*\(([^)]*)\)\s*\{$");
+static_regex!(WORD = r"\w+");
+static_regex!(LET_NAME = r"^let\s+(?:mut\s+)?(\w+)");
+
 fn trace_scan(func: &Func<'_>) -> Result<Scan> {
-    let einsum4 = Regex::new(
-        r#"^let(\w+):Tensor<4>=Tensor::einsum\("btsh,bshp->bthp",\[(\w+)\.into\(\),(\w+)\.into\(\)\],?\);$"#,
-    )
-    .expect("valid pattern");
     let (e4, m42, x) = func
         .stmts
         .iter()
-        .find_map(|s| einsum4.captures(&s.compact))
+        .find_map(|s| EINSUM4.captures(&s.compact))
         .map(|c| (c[1].to_string(), c[2].to_string(), c[3].to_string()))
         .context("second SSD einsum not in the expected form")?;
 
@@ -235,7 +249,7 @@ fn return_decay_rate(pieces: &mut [Piece<'_>], ex: &str) -> Result<String> {
         .position(|i| i == ex)
         .with_context(|| format!("{ex} is not returned"))?;
     tail.raw = Cow::Owned(word.replace(&tail.raw, a.as_str()).into_owned());
-    let ret = Regex::new(r"->\s*\(([^)]*)\)\s*\{$").expect("valid pattern");
+    let ret = &*TUPLE_RETURN;
     let types = ret
         .captures(&func.head)
         .context("the function computing the decay does not return a tuple")?;
@@ -357,11 +371,10 @@ impl Func<'_> {
     /// Drops `let` statements whose names nothing reads, until none is left. Generated code
     /// has no side effects in `let` initialisers, so this only removes dead computation.
     fn remove_dead(&mut self) {
-        let word = Regex::new(r"\w+").expect("valid pattern");
         loop {
             let mut used = HashSet::new();
             for s in &self.stmts {
-                let mut words = word.find_iter(&s.raw).map(|m| m.as_str());
+                let mut words = WORD.find_iter(&s.raw).map(|m| m.as_str());
                 if s.name.is_some() {
                     words.by_ref().take(2).for_each(drop); // `let` and the bound name
                 }
@@ -424,7 +437,6 @@ fn matching(text: &str, open: usize, left: char, right: char) -> Option<usize> {
 
 /// Splits a function body into top-level statements (`;` outside brackets and strings).
 fn split_statements(body: &str) -> Vec<Stmt<'_>> {
-    let let_name = Regex::new(r"^let\s+(?:mut\s+)?(\w+)").expect("valid pattern");
     let mut raws = Vec::new();
     let (mut depth, mut start, mut in_str) = (0i32, 0, false);
     for (i, ch) in body.char_indices() {
@@ -443,7 +455,7 @@ fn split_statements(body: &str) -> Vec<Stmt<'_>> {
     raws.push(&body[start..]); // the tail expression and closing whitespace
     raws.into_iter()
         .map(|raw| Stmt {
-            name: let_name
+            name: LET_NAME
                 .captures(raw.trim_start())
                 .map(|c| c[1].to_string()),
             compact: compact(raw),

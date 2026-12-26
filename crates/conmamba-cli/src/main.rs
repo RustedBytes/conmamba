@@ -69,7 +69,10 @@ enum DeviceKind {
 }
 
 impl Default for DeviceKind {
-    #[allow(unreachable_code)]
+    #[allow(
+        unreachable_code,
+        reason = "only the first enabled backend's return is reachable"
+    )]
     fn default() -> Self {
         #[cfg(feature = "flex")]
         return Self::Flex;

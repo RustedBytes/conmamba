@@ -132,7 +132,7 @@ impl Transcript {
     }
 
     /// The languages of the segments, in order (consecutive repeats kept).
-    pub fn languages(&self) -> impl Iterator<Item = Language> + '_ {
+    pub fn languages(&self) -> impl Iterator<Item = Language> {
         self.segments.iter().filter_map(|s| s.language)
     }
 }

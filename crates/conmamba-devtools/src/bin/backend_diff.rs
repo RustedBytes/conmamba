@@ -128,7 +128,14 @@ macro_rules! probe {
     };
 }
 
-#[allow(clippy::all, unused, non_snake_case, unreachable_pub, rust_2018_idioms)]
+#[allow(
+    clippy::all,
+    unused,
+    non_snake_case,
+    unreachable_pub,
+    rust_2018_idioms,
+    reason = "instrumented copy of generated code"
+)]
 mod model {
     include!(env!("CONMAMBA_PROBED_RS"));
 }
