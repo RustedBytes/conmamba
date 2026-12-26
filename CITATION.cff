@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software in research, please cite it as below. Please also cite the ConMamba-uk-107M-long model as its model card asks."
+type: software
+title: "conmamba: Ukrainian, Russian and English speech recognition in pure Rust"
+authors:
+  - family-names: Smoliakov
+    given-names: Yehor
+version: 0.1.0
+date-released: 2026-12-26
+license: Apache-2.0
+repository-code: "https://github.com/RustedBytes/conmamba"
+keywords:
+  - speech recognition
+  - ASR
+  - Ukrainian
+  - Mamba
+  - Rust
+  - Burn

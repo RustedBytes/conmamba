@@ -37,6 +37,7 @@ speech.wav	<uk> Добрий день сьогодні ми перевіряєм
 - [Accuracy](#accuracy)
 - [Development](#development)
 - [Known issues](#known-issues)
+- [Citation](#citation)
 - [License and credits](#license-and-credits)
 
 ## Quick start
@@ -277,6 +278,24 @@ It is how the Metal convolution bug below was found.
 - **`apple-amx` is experimental.** It relies on gemm's support for undocumented AMX instructions, so it is opt-in.
 - **Burn's `cpu` backend (CubeCL/LLVM) did not build** with Burn 0.22.1 (`cubecl-llvm` 0.11.4 enables `llvm-sys`'s
   `disable-alltargets-init`, which removes functions `pliron-llvm` 0.19.0 calls). It has not been retried on 0.23.
+
+## Citation
+
+If you use this software in research, please cite it:
+
+```bibtex
+@software{smoliakov_conmamba_2026,
+  author  = {Smoliakov, Yehor},
+  title   = {conmamba: Ukrainian, Russian and English speech recognition in pure Rust},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/RustedBytes/conmamba},
+  license = {Apache-2.0}
+}
+```
+
+Please also cite the model itself as its [model card](https://huggingface.co/Yehor/conmamba-uk-107m-long) asks.
+GitHub's "Cite this repository" button gives the same reference from [`CITATION.cff`](CITATION.cff).
 
 ## License and credits
 
