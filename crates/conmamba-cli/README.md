@@ -16,10 +16,9 @@ ru.wav	0.00	3.04	ru	Привет, Как дела? сегодня хорошая
 ## Install
 
 ```sh
-# From the repository (not yet on crates.io)
-cargo install --git https://github.com/RustedBytes/conmamba conmamba-cli                       # CPU
-cargo install --git https://github.com/RustedBytes/conmamba conmamba-cli --features apple-amx  # CPU, Apple Silicon
-cargo install --git https://github.com/RustedBytes/conmamba conmamba-cli --features metal      # + Apple GPU
+cargo install conmamba-cli                        # CPU
+cargo install conmamba-cli --features apple-amx   # CPU, Apple Silicon
+cargo install conmamba-cli --features metal       # + Apple GPU
 
 # Model weights, 430 MB, research use only
 hf download Yehor/conmamba-uk-107m-long-burn conmamba.bpk --local-dir .

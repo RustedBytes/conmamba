@@ -45,13 +45,13 @@ speech.wav	<uk> Добрий день сьогодні ми перевіряєм
 You need Rust 1.101 or newer and the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) (`hf`).
 
 ```sh
-git clone https://github.com/RustedBytes/conmamba && cd conmamba
+cargo install conmamba-cli
 
 # Model weights (research use only)
 hf download Yehor/conmamba-uk-107m-long-burn conmamba.bpk --local-dir .
 
 # Transcribe a 16 kHz WAV file on the CPU
-cargo run --release -p conmamba-cli -- audio.wav
+conmamba audio.wav
 ```
 
 ```text
@@ -61,9 +61,11 @@ audio.wav	<uk> Добрий день сьогодні ми перевіряєм�
 Other backends and formats:
 
 ```sh
-cargo run --release -p conmamba-cli --features apple-amx -- audio.wav            # faster CPU on Apple Silicon
-cargo run --release -p conmamba-cli --features metal -- -d metal -f json audio.wav
+cargo install conmamba-cli --features apple-amx   # faster CPU on Apple Silicon
+cargo install conmamba-cli --features metal       # then: conmamba -d metal -f json audio.wav
 ```
+
+In a checkout of this repository, `cargo run --release -p conmamba-cli -- audio.wav` does the same.
 
 Audio must be 16 kHz WAV (any sample format; channels are averaged). Convert other files with
 `ffmpeg -i in.mp3 -ar 16000 -ac 1 out.wav`. Recordings longer than `--max-seconds` (default 30) are cut at the
@@ -76,7 +78,7 @@ language tag. All options are in the
 
 ```toml
 [dependencies]
-conmamba = { git = "https://github.com/RustedBytes/conmamba" }
+conmamba = "0.1"
 ```
 
 ```rust

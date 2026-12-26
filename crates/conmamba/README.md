@@ -25,7 +25,7 @@ GPU (`metal`, `wgpu`, `cuda`).
 
 ```toml
 [dependencies]
-conmamba = { git = "https://github.com/RustedBytes/conmamba" }   # "0.1" once on crates.io
+conmamba = "0.1"
 ```
 
 ```sh
@@ -75,7 +75,7 @@ For the best accuracy, find the speech with a voice-activity detector (VAD) and 
 to `Transcriber::transcribe_ranges`. Every region then starts with its own language tag, silence is skipped, and
 segment times stay relative to the start of the whole input. Ranges are clamped to the input, sorted and merged,
 so a VAD's padded segments can be passed as they are. With
-[marblenet-vad](https://github.com/RustedBytes/marblenet-vad), for example:
+[marblenet-vad](https://crates.io/crates/marblenet-vad) 2.1 or newer, for example:
 
 ```rust,ignore
 use marblenet_vad::{FRAME_LENGTH_IN_SEC, MarbleNetVad, PostprocessingConfig, speech_segments};

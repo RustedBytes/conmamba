@@ -19,7 +19,7 @@ flowchart LR
 ## Usage
 
 ```sh
-cargo install --git https://github.com/RustedBytes/conmamba conmamba-convert   # not yet on crates.io
+cargo install conmamba-convert
 
 # The source model repository is private: set HF_TOKEN to a token with access.
 hf download Yehor/conmamba-uk-107m-long onnx/model.int8w32.onnx --local-dir .
