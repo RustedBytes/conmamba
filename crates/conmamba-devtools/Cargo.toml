@@ -11,6 +11,8 @@ publish = false
 [features]
 # backend_diff and op_profile include an instrumented copy of the generated model (see its docs).
 backend-diff = []
+# Profile flex with matrix products on the Apple Silicon AMX coprocessor.
+apple-amx = ["burn/apple-amx"]
 
 [dependencies]
 burn = { workspace = true, features = ["std", "signal", "flex", "metal"] }

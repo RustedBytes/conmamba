@@ -68,16 +68,16 @@ For a GPU-only build: `conmamba = { version = "0.1", default-features = false, f
 
 ## Performance
 
-Apple M2, real-time factor (processing time / audio length; lower is faster), median of 3 runs, CPU
-backends limited to 4 threads:
+Apple M2, Burn 0.23, real-time factor (processing time / audio length; lower is faster), median of 3 runs,
+`RAYON_NUM_THREADS=4`, each run a fresh process (first-call costs included):
 
 | Backend | 10 s | 30 s |
 |---|---:|---:|
-| `flex` | 0.26 | 0.26 |
-| `flex` + `apple-amx` | 0.11 | 0.10 |
+| `flex` | 0.061 | 0.054 |
+| `flex` + `apple-amx` | 0.044 | 0.036 |
+| `metal` | 0.11 | 0.23-0.41 |
 
-Burn 0.23 (pinned to `=0.23.0-pre.4`). On Burn 0.22.1 the same build ran at 0.28 / 0.30 (`flex`) and 0.13 / 0.12
-(`apple-amx`), and `metal` at 0.21 / 0.21.
+That is 30 s of audio in about 1.6 s on the CPU (1.1 s with `apple-amx`).
 
 Time and memory grow linearly with the piece length: the Mamba scan runs in chunked form (Mamba-2 "SSD").
 Peak memory on `flex` is about 1.0 GB for a 30 s piece and 1.3 GB for 60 s, weights included.

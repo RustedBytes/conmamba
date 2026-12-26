@@ -113,28 +113,36 @@ On three synthetic clips (uk, ru, en; 2.5-5.4 s), log-probabilities from the lib
 
 ## Backends and speed
 
-Apple M2 (8 cores, 8 GB), release build, clips of 5, 10, 30 and 60 s fed whole, one process per run; median of 3
-runs of the real-time factor (processing time / audio length, lower is faster). CPU backends limited to 4 threads
-(`RAYON_NUM_THREADS=4`):
+Apple M2 (8 cores, 8 GB), Burn 0.23.0-pre.4, release build, whole clips, one process per run (so each run includes
+first-call costs); median of 3 runs of the real-time factor (processing time / audio length, lower is faster). CPU
+runs with `RAYON_NUM_THREADS=4`; all numbers on this machine and in one session, as they vary between sessions:
 
-| Backend | 5 s | 10 s | 30 s | 60 s | Peak RSS (30 s) | Matches the quadratic flex reference |
-|---|---:|---:|---:|---:|---:|---|
-| `flex`, quadratic scan (before) | 0.293 | 0.296 | 0.342 | | 1.0 GB | reference |
-| `flex` (pure-Rust CPU, default) | 0.288 | 0.278 | 0.273 | 0.273 | 1.0 GB (60 s: 1.3 GB) | max abs diff ≤ 1.0e-4, same argmax on every frame |
-| `flex` + `apple-amx` | 0.140 | 0.131 | 0.122 | | 1.0 GB | max abs diff ≤ 2.1e-4, same argmax |
-| `metal` (GPU) | | 0.214 | 0.206 | | (GPU memory not counted) | max abs diff ≤ 1.6e-3, same argmax |
-| `cpu` (CubeCL) | | | | | | does not build |
+| Backend | 10 s | 30 s | Peak RSS (30 s) | Matches the quadratic flex reference |
+|---|---:|---:|---:|---|
+| `flex` (pure-Rust CPU, default) | 0.061 | 0.054 | 0.84 GB | max abs diff ≤ 1.3e-4, same argmax on every frame |
+| `flex` + `apple-amx` | 0.044 | 0.036 | 0.83 GB | max abs diff ≤ 2.9e-4, same argmax |
+| `metal` (GPU) | 0.11 | 0.23-0.41 | (GPU memory not counted) | max abs diff ≤ 1e-3, same argmax |
+| `cpu` (CubeCL) | | | | does not build |
 
-- Burn 0.23 (`=0.23.0-pre.4`, used now) against 0.22.1, same session, 30 s piece: `flex` RTF 0.296 → 0.258,
-  `flex` + `apple-amx` 0.124 → 0.098, peak RSS with AMX 1.03 → 0.82 GB; 10 s: 0.28 → 0.26 and 0.13 → 0.11. Output
-  is unchanged (max abs diff ≤ 1.9e-4 against the quadratic 0.22 reference, same argmax on every frame). The table
-  above was measured on 0.22.1.
-  `metal` on 0.23 (Burn's own Metal runtime now, `Device::metal()`): 10 s RTF 0.11 (0.21 on 0.22.1); 30 s varied
-  from 0.23 to 0.41 between runs on this 8 GB machine. Same argmax on every frame, max abs diff ≤ 1e-3.
-- Where the time goes on `flex` (30 s, `op_profile`, before the scan rewrite): linear layers 33%, the second
-  front-end convolution (768 → 768 channels, 3 × 3, stride 2, about 150 GFLOP per 30 s) 30%, the quadratic scan
-  about 20%. All of it is matrix products, so `apple-amx`, which runs them on the matrix coprocessor, halves the
-  total. It uses gemm's *experimental* support for undocumented AMX instructions, so it is opt-in.
+How we got there (30 s piece; each step measured against the previous one in the same session):
+
+| Change | `flex` | `flex` + `apple-amx` |
+|---|---:|---:|
+| Quadratic scan, Burn 0.22.1, single-threaded | 0.342 | |
+| Chunked Mamba scan (`ssd_chunked`) | 0.273 | 0.122 |
+| Burn 0.23.0-pre.4 | 0.258 | 0.098 |
+| flex `simd` + `rayon` features on (before: 0.149 / 0.060 in that session) | 0.054 | 0.036 |
+
+- **Enable flex's `simd` and `rayon`.** `burn` with `default-features = false` leaves them off, and then flex runs
+  single-threaded with scalar element-wise kernels. The `conmamba` crate's `flex` feature turns them on. Numbers in
+  this README before that change were single-threaded, whatever `RAYON_NUM_THREADS` said.
+- In one process after a warm-up run, the 30 s forward pass takes 1.73 s (RTF 0.058) single-threaded with
+  `apple-amx`, against 2.4 s for the first call: services should transcribe a short clip at startup.
+- `apple-amx` uses gemm's *experimental* support for the undocumented Apple Silicon AMX instructions, so it is
+  opt-in; tested on an M2 only.
+- Where the time goes (30 s, `op_profile`, single-threaded `apple-amx`): the front-end convolution (768 → 768
+  channels, 3 × 3, stride 2, about 150 GFLOP) 23%, linear layers 21%, sigmoid 13%, depthwise conv1d 11%, the chunked
+  scan 7%.
 - Metal's first call compiles its kernels (warm-up RTF 0.3-0.5): run one throwaway utterance first in a service.
   Its run-to-run spread is wider (30 s: 0.19-0.31).
 - `cpu` fails to compile with burn 0.22.1: `cubecl-llvm` 0.11.4 enables `llvm-sys`'s `disable-alltargets-init`, which
