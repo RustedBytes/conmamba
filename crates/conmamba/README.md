@@ -2,7 +2,7 @@
 
 [![crates.io](https://img.shields.io/crates/v/conmamba.svg)](https://crates.io/crates/conmamba)
 [![docs.rs](https://img.shields.io/docsrs/conmamba)](https://docs.rs/conmamba)
-[![license](https://img.shields.io/badge/code-Apache--2.0-blue)](https://github.com/RustedBytes/conmamba-rust/blob/main/LICENSE)
+[![license](https://img.shields.io/badge/code-Apache--2.0-blue)](https://github.com/RustedBytes/conmamba/blob/main/LICENSE)
 [![weights](https://img.shields.io/badge/weights-research%20use%20only-orange)](https://huggingface.co/Yehor/conmamba-uk-107m-long)
 
 Ukrainian, Russian and English speech recognition in pure Rust: the
@@ -25,7 +25,7 @@ GPU (`metal`, `wgpu`, `cuda`).
 
 ```toml
 [dependencies]
-conmamba = { git = "https://github.com/RustedBytes/conmamba-rust" }   # "0.1" once on crates.io
+conmamba = { git = "https://github.com/RustedBytes/conmamba" }   # "0.1" once on crates.io
 ```
 
 ```sh

@@ -1,4 +1,4 @@
-# conmamba-rust
+# conmamba
 
 **Ukrainian, Russian and English speech recognition in pure Rust.**
 [ConMamba-uk-107M-long](https://huggingface.co/Yehor/conmamba-uk-107m-long) on [Burn](https://burn.dev): no
@@ -44,7 +44,7 @@ speech.wav	<uk> Добрий день сьогодні ми перевіряєм
 You need Rust 1.101 or newer and the [Hugging Face CLI](https://huggingface.co/docs/huggingface_hub/guides/cli) (`hf`).
 
 ```sh
-git clone https://github.com/RustedBytes/conmamba-rust && cd conmamba-rust
+git clone https://github.com/RustedBytes/conmamba && cd conmamba
 
 # Model weights (research use only)
 hf download Yehor/conmamba-uk-107m-long-burn conmamba.bpk --local-dir .
@@ -75,7 +75,7 @@ language tag. All options are in the
 
 ```toml
 [dependencies]
-conmamba = { git = "https://github.com/RustedBytes/conmamba-rust" }
+conmamba = { git = "https://github.com/RustedBytes/conmamba" }
 ```
 
 ```rust
