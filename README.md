@@ -67,7 +67,8 @@ cargo run --release -p conmamba-cli --features metal -- -d metal -f json audio.w
 Audio must be 16 kHz WAV (any sample format; channels are averaged). Convert other files with
 `ffmpeg -i in.mp3 -ar 16000 -ac 1 out.wav`. Recordings longer than `--max-seconds` (default 30) are cut at the
 quietest point of the last 5 s before the limit. For the best results, cut at pauses yourself (for example with a
-VAD), so that each piece gets its own language tag. All options are in the
+VAD; the library's `Transcriber::transcribe_ranges` takes its speech regions), so that each piece gets its own
+language tag. All options are in the
 [CLI README](crates/conmamba-cli/README.md).
 
 ## Use it as a library

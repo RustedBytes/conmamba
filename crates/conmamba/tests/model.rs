@@ -65,3 +65,54 @@ fn rejects_bad_audio() {
         Err(Error::NonFiniteAudio)
     ));
 }
+
+#[test]
+#[ignore = "needs CONMAMBA_WEIGHTS and CONMAMBA_TEST_WAV"]
+fn transcribes_ranges_with_absolute_times() {
+    let t = transcriber();
+    let wav =
+        std::env::var("CONMAMBA_TEST_WAV").expect("set CONMAMBA_TEST_WAV to a 16 kHz speech file");
+    let speech = conmamba::audio::read_wav(wav).unwrap();
+    let whole = t.transcribe(&speech).unwrap();
+
+    // The whole input as one range is `transcribe`.
+    assert_eq!(
+        t.transcribe_ranges(&speech, std::iter::once(0..speech.len()))
+            .unwrap(),
+        whole
+    );
+
+    // The same speech after 2 s of silence, given as a range that runs past the end
+    // (as a padded VAD segment can): same text, times shifted by 2 s.
+    let lead = 2 * conmamba::SAMPLE_RATE as usize;
+    let mut padded = vec![0.0; lead];
+    padded.extend_from_slice(&speech);
+    let ranged = t
+        .transcribe_ranges(&padded, [lead..padded.len() + 5_000, 0..10])
+        .unwrap();
+    assert_eq!(ranged.text(), whole.text());
+    assert_eq!(
+        ranged.duration,
+        padded.len() as f32 / conmamba::SAMPLE_RATE as f32
+    );
+    for (r, w) in ranged.segments.iter().zip(&whole.segments) {
+        assert!(
+            (r.start - w.start - 2.0).abs() < 0.011,
+            "{} vs {}",
+            r.start,
+            w.start
+        );
+        assert!(
+            (r.end - w.end - 2.0).abs() < 0.011,
+            "{} vs {}",
+            r.end,
+            w.end
+        );
+    }
+
+    // No usable range: an empty transcript, not an error.
+    let empty = t
+        .transcribe_ranges(&padded, std::iter::once(0..10))
+        .unwrap();
+    assert!(empty.segments.is_empty());
+}

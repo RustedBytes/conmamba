@@ -71,8 +71,20 @@ ship them inside your binary, use `ConMamba::from_bytes`.
 (`audio::split_at_pauses`). Change the limit with `with_max_piece_seconds`; peak memory grows with it (about
 0.85 GB for 30 s on `flex`, weights included). Segment times are always relative to the start of the whole input.
 
-For the best accuracy, cut at pauses yourself (for example with a voice-activity detector) and transcribe each
-piece: every piece then starts with its own language tag.
+For the best accuracy, find the speech with a voice-activity detector (VAD) and pass its regions, as sample ranges,
+to `Transcriber::transcribe_ranges`. Every region then starts with its own language tag, silence is skipped, and
+segment times stay relative to the start of the whole input. Ranges are clamped to the input, sorted and merged,
+so a VAD's padded segments can be passed as they are. With
+[marblenet-vad](https://github.com/RustedBytes/marblenet-vad), for example:
+
+```rust,ignore
+use marblenet_vad::{FRAME_LENGTH_IN_SEC, MarbleNetVad, PostprocessingConfig, speech_segments};
+
+let vad = MarbleNetVad::bundled();
+let probs = vad.frame_probs(&samples)?;
+let speech = speech_segments(&probs, FRAME_LENGTH_IN_SEC, &PostprocessingConfig::default());
+let transcript = transcriber.transcribe_ranges(&samples, speech.iter().map(|s| s.sample_range(samples.len())))?;
+```
 
 ### Sharing between threads
 
