@@ -39,6 +39,41 @@ unreachable_pub = "warn"
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
 
+# Burn's `main` at 696b17b52 (2026-12-24), which still calls itself 0.23.0-pre.4, in place of
+# the crates.io release. It has the fix for the Metal conv-bias bug (tracel-ai/burn#7034).
+# A patch only applies inside this workspace: crates published from it depend on the
+# crates.io release. Remove this section when the next Burn pre-release is out.
+[patch.crates-io]
+burn                   = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-autodiff          = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-backend           = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-backend-extension = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-core              = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-cpu               = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-cubecl            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-cubecl-fusion     = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-cuda              = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-derive            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-dispatch          = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-einsum            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-flex              = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-fusion            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-instrument        = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-instrument-macros = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-ir                = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-linalg            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-nn                = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-optim             = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-pack              = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-rocm              = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-router            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-signal            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-std               = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-store             = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-tensor            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-vision            = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+burn-wgpu              = { git = "https://github.com/tracel-ai/burn", rev = "696b17b52" }
+
 [profile.release]
 lto = "thin"
 codegen-units = 16

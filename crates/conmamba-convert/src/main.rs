@@ -31,17 +31,7 @@ const MODEL_NAME: &str = "conmamba";
 struct Args {
     /// ONNX model to convert, e.g. model.int8w32.onnx
     /// (`hf download Yehor/conmamba-uk-107m-long onnx/model.int8w32.onnx --local-dir .`).
-    #[arg(required_unless_present = "patch_code")]
-    onnx: Option<PathBuf>,
-
-    /// Keep the exported quadratic Mamba scan instead of the chunked one (slower; memory grows
-    /// with the square of the length). For comparisons.
-    #[arg(long)]
-    quadratic_ssd: bool,
-
-    /// Do not convert: apply the chunked-scan rewrite to already generated code, in place.
-    #[arg(long, value_name = "FILE.rs", conflicts_with = "onnx")]
-    patch_code: Option<PathBuf>,
+    onnx: PathBuf,
 
     /// Directory for conmamba.rs and conmamba.bpk.
     #[arg(long, default_value = "model")]
@@ -74,13 +64,10 @@ fn main() -> Result<()> {
 
     init_logging(args.verbose);
 
-    if let Some(path) = &args.patch_code {
-        return patch_code(path);
-    }
-    let onnx = args.onnx.as_deref().expect("clap requires it");
-    let onnx = onnx
+    let onnx = args
+        .onnx
         .canonicalize()
-        .with_context(|| format!("cannot open {}", onnx.display()))?;
+        .with_context(|| format!("cannot open {}", args.onnx.display()))?;
     if !onnx.is_file() {
         bail!("{} is not a file", onnx.display());
     }
@@ -129,9 +116,7 @@ fn main() -> Result<()> {
 
     let rs = args.out_dir.join(format!("{MODEL_NAME}.rs"));
     let bpk = args.out_dir.join(format!("{MODEL_NAME}.bpk"));
-    if !args.quadratic_ssd {
-        patch_code(&rs)?;
-    }
+    chunk_ssd(&rs)?;
     eprintln!("done in {:.1?}", started.elapsed());
     eprintln!("  code:    {}", rs.display());
     if !args.embed_weights {
@@ -140,8 +125,9 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// Rewrites the Mamba scans of the generated code at `path` (see [`ssd`]), in place.
-fn patch_code(path: &Path) -> Result<()> {
+/// Replaces the quadratic Mamba scans burn-onnx generated in `path` by the chunked form
+/// (see [`ssd`]), in place.
+fn chunk_ssd(path: &Path) -> Result<()> {
     let code =
         std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
     let (code, layers) =

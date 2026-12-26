@@ -69,6 +69,11 @@ pub use model::{ConMamba, LogProbs};
 pub use tokenizer::Tokenizer;
 pub use transcriber::{Transcriber, Transcript};
 
+/// Compiles the README's examples with the doctests, so they cannot go stale.
+#[cfg(all(doctest, feature = "wav", feature = "embedded-tokenizer"))]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 /// The Burn version this crate is built on, for constructing devices and tensors.
 pub use burn;
 /// A compute device (backend and device index), e.g. `Device::default()` or `Device::metal()`.

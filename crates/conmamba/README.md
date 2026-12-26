@@ -2,74 +2,136 @@
 
 [![crates.io](https://img.shields.io/crates/v/conmamba.svg)](https://crates.io/crates/conmamba)
 [![docs.rs](https://img.shields.io/docsrs/conmamba)](https://docs.rs/conmamba)
-[![license](https://img.shields.io/crates/l/conmamba.svg)](https://github.com/RustedBytes/conmamba-rust/blob/main/LICENSE)
+[![license](https://img.shields.io/badge/code-Apache--2.0-blue)](https://github.com/RustedBytes/conmamba-rust/blob/main/LICENSE)
+[![weights](https://img.shields.io/badge/weights-research%20use%20only-orange)](https://huggingface.co/Yehor/conmamba-uk-107m-long)
 
 Ukrainian, Russian and English speech recognition in pure Rust: the
 [ConMamba-uk-107M-long](https://huggingface.co/Yehor/conmamba-uk-107m-long) CTC model on
-[Burn](https://burn.dev), with no ONNX Runtime or Python. Runs on the CPU (`flex`, pure Rust) or a GPU
-(`metal`, `wgpu`, `cuda`).
+[Burn](https://burn.dev), with no ONNX Runtime, Python or C++ libraries. Runs on the CPU (`flex`, pure Rust) or a
+GPU (`metal`, `wgpu`, `cuda`).
 
-- Cased and punctuated text, with a language tag (`uk`, `ru`, `en`) and start/end times for each run of speech,
-  so code-switched audio comes out as per-language segments.
-- Long recordings are cut at pauses and decoded piece by piece.
-- Raw CTC log-probabilities are available for your own beam search or language model.
+- **Three languages, one model.** Every run of speech gets a language tag (`uk`, `ru`, `en`) and start and end
+  times, so code-switched audio comes out as per-language segments.
+- **Long recordings** are cut at pauses and decoded piece by piece; time and memory grow linearly with the piece
+  length.
+- **Low-level access:** raw CTC log-probabilities for your own beam search or language model.
+- **Fast on a laptop CPU:** 30 s of audio in about 1.6 s on an Apple M2 with 4 threads.
 
-## Usage
+> [!IMPORTANT]
+> This crate's code is Apache-2.0, but the **model weights are licensed for research use only**. See
+> [License](#license).
+
+## Quick start
 
 ```toml
 [dependencies]
-conmamba = "0.1"
+conmamba = { git = "https://github.com/RustedBytes/conmamba-rust" }   # "0.1" once on crates.io
+```
+
+```sh
+hf download Yehor/conmamba-uk-107m-long-burn conmamba.bpk --local-dir .   # weights, 430 MB
 ```
 
 ```rust,no_run
 use conmamba::{ConMamba, Device, Tokenizer, Transcriber};
 
 fn main() -> conmamba::Result<()> {
-    let device = Device::default();
-    let model = ConMamba::from_file("conmamba.bpk", &device)?;
+    let model = ConMamba::from_file("conmamba.bpk", &Device::default())?;
     let transcriber = Transcriber::new(model, Tokenizer::embedded()?)?;
 
     let transcript = transcriber.transcribe_file("audio.wav")?; // 16 kHz WAV
     for s in &transcript.segments {
         println!("[{:.2}-{:.2}] {:?} {}", s.start, s.end, s.language, s.text);
     }
-    println!("{transcript}"); // <uk> Добрий день, ...
+    println!("{transcript}"); // <uk> Добрий день сьогодні ...
     Ok(())
 }
 ```
 
-Samples from elsewhere (a microphone, a decoder) go to `Transcriber::transcribe(&[f32])`: 16 kHz mono in
-`[-1, 1]`.
+```text
+[0.00-5.32] Some(Ukrainian) Добрий день сьогодні ми перевіряємо розпізнавання мовлення українською мовою.
+<uk> Добрий день сьогодні ми перевіряємо розпізнавання мовлення українською мовою.
+```
+
+Samples from elsewhere (a microphone, a decoder) go to `Transcriber::transcribe(&[f32])`: 16 kHz, mono, in
+`[-1, 1]`, at least 0.1 s (`MIN_SAMPLES`).
+
+## Guide
 
 ### Weights
 
-The network code ships with the crate; the weights (`conmamba.bpk`, 430 MB, float32, **research use only**, see
-[License](#license)) are a separate download from
-[Yehor/conmamba-uk-107m-long-burn](https://huggingface.co/Yehor/conmamba-uk-107m-long-burn):
+The network code ships with the crate. The weights (`conmamba.bpk`, 430 MB, float32) are a separate download from
+[Yehor/conmamba-uk-107m-long-burn](https://huggingface.co/Yehor/conmamba-uk-107m-long-burn). They must come from
+the same conversion as the crate's code: `ConMamba::from_file` checks every tensor and rejects anything else. To
+ship them inside your binary, use `ConMamba::from_bytes`.
 
-```sh
-hf download Yehor/conmamba-uk-107m-long-burn conmamba.bpk --local-dir .
+### Long recordings
+
+`Transcriber` feeds the model pieces of at most 30 s, cut at the quietest 50 ms of the last 5 s before the limit
+(`audio::split_at_pauses`). Change the limit with `with_max_piece_seconds`; peak memory grows with it (about
+0.85 GB for 30 s on `flex`, weights included). Segment times are always relative to the start of the whole input.
+
+For the best accuracy, cut at pauses yourself (for example with a voice-activity detector) and transcribe each
+piece: every piece then starts with its own language tag.
+
+### Sharing between threads
+
+`ConMamba`, `Transcriber` and `Transcript` are `Send + Sync`, and `transcribe` takes `&self`: put one
+`Transcriber` in an `Arc` and call it from any thread. On `flex`, each call already uses all of Rayon's threads
+(`RAYON_NUM_THREADS`).
+
+The first call in a process is slower (about 1.4× on `flex`; Metal also compiles its kernels then), so a
+service should transcribe a short clip at startup.
+
+### Your own decoding
+
+```rust,no_run
+use conmamba::{ConMamba, Device, Tokenizer, VOCAB_SIZE, ctc};
+
+fn main() -> conmamba::Result<()> {
+    let model = ConMamba::from_file("conmamba.bpk", &Device::default())?;
+    let tokenizer = Tokenizer::embedded()?;
+    let samples = conmamba::audio::read_wav("audio.wav")?;
+
+    let log_probs = model.log_probs(&samples)?; // one row of VOCAB_SIZE values per 40 ms frame
+    assert_eq!(log_probs.frame(0).len(), VOCAB_SIZE);
+    let path = log_probs.best_path(); // greedy CTC path; or run your own beam search here
+    for segment in ctc::greedy_decode(&path, &tokenizer) {
+        println!("{:?}: {}", segment.language, segment.text);
+    }
+    Ok(())
+}
 ```
 
-They must come from the same conversion as the crate's code; `ConMamba::from_file` rejects anything else.
+`ConMamba::log_probs` takes one piece of audio; `Transcriber::pieces` gives the ranges `Transcriber` would use.
+Class 0 is the CTC blank; the last three classes are the language tags `<uk>`, `<ru>`, `<en>`.
+
+### Errors
+
+Everything returns `conmamba::Result`, with one `Error` enum: unreadable files, wrong weights, a tokenizer that
+does not fit the model, audio that is not 16 kHz, too short or not finite, and undecodable WAV files.
 
 ## Features
 
 | Feature | Default | |
 |---|:---:|---|
-| `flex` | yes | Pure-Rust CPU backend |
-| `apple-amx` | | `flex` with matrix products on the Apple Silicon AMX coprocessor: about 2× faster on an M2. Uses gemm's experimental support for undocumented instructions; macOS only |
-| `metal` / `wgpu` / `cuda` | | GPU backends; create the device with `Device::metal()` etc. |
+| `flex` | yes | Burn's pure-Rust CPU backend, with SIMD and multithreading (Rayon) |
+| `apple-amx` | | `flex` with matrix products on the Apple Silicon AMX coprocessor: about 1.5× faster on an M2. Uses gemm's experimental support for undocumented instructions; macOS only |
+| `metal` / `wgpu` / `cuda` | | GPU backends; create the device with `Device::metal()` etc. Only Metal has been tested |
 | `wav` | yes | `audio::read_wav`, `Transcriber::transcribe_file` (via `hound`) |
 | `embedded-tokenizer` | yes | `Tokenizer::embedded()` (272 KB SentencePiece model) |
 | `serde` | | `Serialize` for `Transcript`, `Segment`, `Language` |
 
-For a GPU-only build: `conmamba = { version = "0.1", default-features = false, features = ["metal", "wav", "embedded-tokenizer"] }`.
+For a GPU-only build:
+`conmamba = { version = "0.1", default-features = false, features = ["metal", "wav", "embedded-tokenizer"] }`.
+
+The crate re-exports `burn` and `burn::tensor::Device`, so you do not need your own Burn dependency.
+Minimum Rust version: 1.101.
 
 ## Performance
 
-Apple M2, Burn 0.23, real-time factor (processing time / audio length; lower is faster), median of 3 runs,
-`RAYON_NUM_THREADS=4`, each run a fresh process (first-call costs included):
+Real-time factor (processing time / audio length, lower is faster). Apple M2, Burn 0.23, `RAYON_NUM_THREADS=4`,
+median of 3 runs, each a fresh process (first-call costs included):
 
 | Backend | 10 s | 30 s |
 |---|---:|---:|
@@ -77,18 +139,14 @@ Apple M2, Burn 0.23, real-time factor (processing time / audio length; lower is 
 | `flex` + `apple-amx` | 0.044 | 0.036 |
 | `metal` | 0.11 | 0.23-0.41 |
 
-That is 30 s of audio in about 1.6 s on the CPU (1.1 s with `apple-amx`).
-
-Time and memory grow linearly with the piece length: the Mamba scan runs in chunked form (Mamba-2 "SSD").
-Peak memory on `flex` is about 1.0 GB for a 30 s piece and 1.3 GB for 60 s, weights included.
-`Transcriber::with_max_piece_seconds` sets the piece length (default 30 s).
+The model's Mamba-2 scan runs in chunked ("SSD") form, so cost is linear in the piece length.
 
 ## Accuracy
 
-On short test clips the CTC log-probabilities match ONNX Runtime running the original
-`model.int8w32.onnx` to within 7e-5 (same greedy path on every frame). The model card reports FLEURS test WER
-(greedy) of 14.62 / 18.02 / 25.60 % for uk / ru / en with these weights; this crate has not been evaluated on
-FLEURS itself.
+On the test clips, the CTC log-probabilities match ONNX Runtime running the original `model.int8w32.onnx` to within
+7e-5, with the same best class on every frame; the faster chunked scan adds at most 1.3e-4 (`flex`). The model card
+reports FLEURS test word error rates (greedy decoding) of 14.62 / 18.02 / 25.60 % for uk / ru / en with these
+weights; this crate has not been evaluated on FLEURS itself.
 
 ## License
 

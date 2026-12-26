@@ -7,7 +7,7 @@ Python, no ONNX Runtime, no C++ libraries. Runs on the CPU or on a GPU (Metal, w
 ![License: Apache-2.0](https://img.shields.io/badge/code-Apache--2.0-blue)
 ![Model: research only](https://img.shields.io/badge/weights-research%20use%20only-orange)
 ![Rust 1.101+](https://img.shields.io/badge/rust-1.101%2B-informational)
-![Burn 0.23 pre-release](https://img.shields.io/badge/burn-0.23.0--pre.4-informational)
+![Burn main](https://img.shields.io/badge/burn-main%20(696b17b)-informational)
 
 ```text
 $ conmamba speech.wav
@@ -184,8 +184,8 @@ chunk, a per-head state carried between chunks, and `C Bᵀ` computed once. Cost
 
 The pass (`crates/conmamba-convert/src/ssd.rs`) follows the generated statements' dataflow, checks every link,
 deletes the code that becomes dead, and fails rather than guess. In one layer the scan straddles two generated
-submodules; there the first submodule returns the per-head decay rate instead of the `T × T` matrix.
-`--quadratic-ssd` keeps the original form.
+submodules; there the first submodule returns the per-head decay rate instead of the `T × T` matrix. The chunked
+form is the only one the converter produces.
 
 To regenerate the code and weights (the source model repository is private, so set `HF_TOKEN`):
 
@@ -193,7 +193,6 @@ To regenerate the code and weights (the source model repository is private, so s
 hf download Yehor/conmamba-uk-107m-long onnx/model.int8w32.onnx --local-dir .
 cargo run --release -p conmamba-convert -- onnx/model.int8w32.onnx --out-dir model
 cp model/conmamba.rs crates/conmamba/src/generated/conmamba.rs   # model/conmamba.bpk: the weights
-# To re-apply only the scan rewrite to generated code: conmamba-convert --patch-code FILE.rs
 ```
 
 ## Accuracy
@@ -267,12 +266,13 @@ It is how the Metal convolution bug below was found.
 - **Burn Metal convolution bug ([tracel-ai/burn#7034](https://github.com/tracel-ai/burn/issues/7034)).** With an
   *expanded* (stride-0) bias, Metal's `conv1d` gives wrong results unless a dense-bias convolution of the same shape
   ran first in the process. Before the bias rewrite, Metal transcripts of this model were garbled ("The Q Bwn
-  Fox"). The model is not affected now, since its zero biases are dropped. At the model's shape the bug still
-  reproduces on 0.23.0-pre.4 (608,902 of 609,024 outputs wrong) and is fixed on Burn's `main` (checked at
-  696b17b52: no output differs), so it should be gone in the next pre-release. Repro:
+  Fox"). The bug reproduces on 0.23.0-pre.4 (608,902 of 609,024 outputs wrong) and is fixed on Burn's `main`,
+  which this workspace now builds with (see below). The model was safe on pre.4 too, since the converter drops its
+  zero biases. Repro:
   `cargo run --release -p conmamba-devtools --bin conv_repro -- none expanded`.
-- **Burn is pinned to a pre-release** (`=0.23.0-pre.4`), because it is faster than 0.22 and pre-releases can break
-  between versions.
+- **The workspace builds with Burn's `main`** (git rev 696b17b52, through `[patch.crates-io]` in `Cargo.toml`), for
+  the Metal fix. The crates still declare `=0.23.0-pre.4`, which is what crates published from here would use; the
+  patch goes once the next Burn pre-release is out. Burn pre-releases can break between versions.
 - **`apple-amx` is experimental.** It relies on gemm's support for undocumented AMX instructions, so it is opt-in.
 - **Burn's `cpu` backend (CubeCL/LLVM) did not build** with Burn 0.22.1 (`cubecl-llvm` 0.11.4 enables `llvm-sys`'s
   `disable-alltargets-init`, which removes functions `pliron-llvm` 0.19.0 calls). It has not been retried on 0.23.

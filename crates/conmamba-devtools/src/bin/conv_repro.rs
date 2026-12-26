@@ -1,10 +1,11 @@
-//! Repro of a Burn 0.22.1 Metal bug (<https://github.com/tracel-ai/burn/issues/7034>):
+//! Repro of a Burn Metal bug (<https://github.com/tracel-ai/burn/issues/7034>), present from
+//! 0.22.1 to 0.23.0-pre.4 and fixed on Burn's `main` (which this workspace now builds with):
 //! `conv1d` with an *expanded* (stride-0) bias gives wrong results (only output channel 0
 //! gets the right bias), while a dense bias, or no bias, matches the flex backend.
 //!
 //! Uses the model's layer shape (input `[2, 1664, 64]`, weight `[4992, 1, 4]`, groups 1664).
 //! At this shape the result depends on what ran first: `none expanded` and `expanded`
-//! alone fail, `dense expanded` passes.
+//! alone fail, `dense expanded` passes. With the fix, every order passes.
 //!
 //! `cargo run --release -p conmamba-devtools --bin conv_repro -- [none|dense|expanded]...`
 
