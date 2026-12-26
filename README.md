@@ -290,7 +290,7 @@ If you use this software in research, please cite it:
   author  = {Smoliakov, Yehor},
   title   = {conmamba: Ukrainian, Russian and English speech recognition in pure Rust},
   year    = {2026},
-  version = {0.1.0},
+  version = {0.1.1},
   url     = {https://github.com/RustedBytes/conmamba},
   license = {Apache-2.0}
 }
