@@ -20,7 +20,9 @@ repository = "https://github.com/RustedBytes/conmamba"
 conmamba = { version = "0.1.0", path = "crates/conmamba", default-features = false }
 burn = { version = "=0.23.0-pre.4", default-features = false }
 burn-onnx = "=0.23.0-pre.4"
-burn-store = "=0.23.0-pre.4"
+# Only `BurnpackStore` (.bpk) is used: the default PyTorch reader and its dependencies are
+# left out. `std` still brings safetensors, memmap2 and regex, which burn-store needs for it.
+burn-store = { version = "=0.23.0-pre.4", default-features = false, features = ["std"] }
 onnx-ir = "=0.23.0-pre.4"
 anyhow = "1"
 clap = { version = "4", features = ["derive", "env"] }
