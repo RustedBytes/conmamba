@@ -229,6 +229,7 @@ with these weights; this port has not been evaluated on FLEURS itself.
 |---|---|---|
 | [`conmamba`](crates/conmamba) | library | the model, audio helpers, tokenizer, CTC decoding, `Transcriber` |
 | [`conmamba-cli`](crates/conmamba-cli) | binary `conmamba` | WAV files in; text, segments with times, or JSON Lines out |
+| [`conmamba-jni`](crates/conmamba-jni) | `cdylib` + Java | JNI bindings for Android apps; the release workflow attaches `libconmamba_jni.so` for arm64-v8a and x86_64 |
 | [`conmamba-convert`](crates/conmamba-convert) | binary | ONNX → Burn code and weights, graph and code rewrites |
 | `conmamba-devtools` | binaries, not published | `op_profile`, `backend_diff`, `conv_repro` |
 

@@ -1,0 +1,82 @@
+name: Release
+
+# On a version tag: build the JNI library for Android and attach it to the GitHub release
+# (created if the tag has none yet). Run it by hand to get the archive as a workflow
+# artifact only.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # Android ABIs to build (cargo-ndk names). armeabi-v7a is left out: the 430 MB weights do
+  # not fit comfortably in a 32-bit address space.
+  ANDROID_ABIS: arm64-v8a x86_64
+  ANDROID_API: "24"
+
+jobs:
+  android-jni:
+    name: Android JNI library
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android-jni
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build libconmamba_jni.so
+        env:
+          # The NDK preinstalled on GitHub's Ubuntu runners.
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
+          # Symbol tables out (the JNI exports stay in .dynsym).
+          CARGO_PROFILE_RELEASE_STRIP: symbols
+          # 16 KB page alignment, required by Google Play for Android 15+ devices.
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+          CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+        run: |
+          targets=()
+          for abi in $ANDROID_ABIS; do targets+=(-t "$abi"); done
+          cargo ndk "${targets[@]}" -P "$ANDROID_API" -o dist/jniLibs \
+            build --release --locked -p conmamba-jni
+
+      - name: Package
+        id: package
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="$GITHUB_REF_NAME"; else version="${GITHUB_SHA::7}"; fi
+          name="conmamba-jni-android-$version"
+          mkdir -p "pkg/$name"
+          cp -r dist/jniLibs "pkg/$name/"
+          cp -r crates/conmamba-jni/java crates/conmamba-jni/README.md crates/conmamba-jni/LICENSE "pkg/$name/"
+          (cd pkg && zip -r -9 "$name.zip" "$name" && sha256sum "$name.zip" > "$name.zip.sha256")
+          ls -l pkg "pkg/$name"/jniLibs/*
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: |
+            pkg/*.zip
+            pkg/*.zip.sha256
+
+      - name: Attach to the GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.package.outputs.name }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes
+          gh release upload "$GITHUB_REF_NAME" "pkg/$NAME.zip" "pkg/$NAME.zip.sha256" --clobber

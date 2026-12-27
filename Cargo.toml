@@ -5,9 +5,15 @@ members = [
     "crates/conmamba-cli",
     "crates/conmamba-convert",
     "crates/conmamba-devtools",
+    "crates/conmamba-jni",
 ]
 # `cargo build` / `cargo test` at the root skip the unpublished developer tools.
-default-members = ["crates/conmamba", "crates/conmamba-cli", "crates/conmamba-convert"]
+default-members = [
+    "crates/conmamba",
+    "crates/conmamba-cli",
+    "crates/conmamba-convert",
+    "crates/conmamba-jni",
+]
 
 [workspace.package]
 version = "0.1.1"
