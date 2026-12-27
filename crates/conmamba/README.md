@@ -25,7 +25,7 @@ GPU (`metal`, `wgpu`, `cuda`).
 
 ```toml
 [dependencies]
-conmamba = "0.1"
+conmamba = "0.2"
 ```
 
 ```sh
@@ -135,7 +135,7 @@ does not fit the model, audio that is not 16 kHz, too short or not finite, and u
 | `serde` | | `Serialize` for `Transcript`, `Segment`, `Language` |
 
 For a GPU-only build:
-`conmamba = { version = "0.1", default-features = false, features = ["metal", "wav", "embedded-tokenizer"] }`.
+`conmamba = { version = "0.2", default-features = false, features = ["metal", "wav", "embedded-tokenizer"] }`.
 
 The crate re-exports `burn` and `burn::tensor::Device`, so you do not need your own Burn dependency.
 Minimum Rust version: 1.101.
