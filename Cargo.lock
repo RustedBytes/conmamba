@@ -1260,7 +1260,7 @@ dependencies = [
 
 [[package]]
 name = "conmamba"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "burn",
@@ -1272,7 +1272,7 @@ dependencies = [
 
 [[package]]
 name = "conmamba-cli"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1283,7 +1283,7 @@ dependencies = [
 
 [[package]]
 name = "conmamba-convert"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "anyhow",
  "burn-onnx",
@@ -1295,7 +1295,7 @@ dependencies = [
 
 [[package]]
 name = "conmamba-devtools"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "burn",
  "burn-store",
@@ -1304,7 +1304,7 @@ dependencies = [
 
 [[package]]
 name = "conmamba-jni"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "conmamba",
  "jni",
