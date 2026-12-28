@@ -12,9 +12,11 @@
 
 use std::fmt::Display;
 
-use conmamba::{ConMamba, Device, Tokenizer, Transcriber, Transcript};
+use conmamba::{
+    ConMamba, Device, Language, MIN_SAMPLES, Tokenizer, Transcriber, Transcript, VOCAB_SIZE,
+};
 use jni::errors::ErrorPolicy;
-use jni::objects::{JClass, JFloatArray, JShortArray, JString};
+use jni::objects::{JClass, JFloatArray, JObjectArray, JShortArray, JString};
 use jni::refs::Reference;
 use jni::strings::JNIString;
 use jni::sys::{jboolean, jfloat, jint, jlong};
@@ -150,6 +152,61 @@ fn transcript_to_java<'local>(
     Ok(env.new_string(s)?)
 }
 
+/// Reads a Java `float[]` of samples.
+fn read_float_samples(env: &Env<'_>, samples: &JFloatArray<'_>) -> Result<Vec<f32>> {
+    if samples.is_null() {
+        return Err(Error::Argument("samples is null".into()));
+    }
+    let mut buf = vec![0.0f32; samples.len(env)?];
+    samples.get_region(env, 0, &mut buf)?;
+    Ok(buf)
+}
+
+/// Reads a Java `short[]` of 16-bit PCM and scales it to `[-1, 1]`.
+fn read_pcm16_samples(env: &Env<'_>, samples: &JShortArray<'_>) -> Result<Vec<f32>> {
+    if samples.is_null() {
+        return Err(Error::Argument("samples is null".into()));
+    }
+    let mut pcm = vec![0i16; samples.len(env)?];
+    samples.get_region(env, 0, &mut pcm)?;
+    Ok(pcm.iter().map(|&s| f32::from(s) / 32768.0).collect())
+}
+
+/// CTC log-probabilities of `samples`, row-major `[frames, VOCAB_SIZE]`, as a Java
+/// `float[]`. The audio is cut into the same pieces as for `transcribe`, and the pieces'
+/// frames are concatenated in time order.
+fn log_probs_to_java<'local>(
+    env: &mut Env<'local>,
+    transcriber: &Transcriber,
+    samples: &[f32],
+) -> Result<JFloatArray<'local>> {
+    if samples.len() < MIN_SAMPLES {
+        return Err(conmamba::Error::TooShort {
+            samples: samples.len(),
+            min: MIN_SAMPLES,
+        }
+        .into());
+    }
+    let mut data: Vec<f32> = Vec::new();
+    for piece in transcriber.pieces(samples) {
+        let lp = transcriber.model().log_probs(&samples[piece])?;
+        if data.is_empty() {
+            data = lp.into_vec();
+        } else {
+            data.extend_from_slice(lp.as_slice());
+        }
+    }
+    if i32::try_from(data.len()).is_err() {
+        return Err(Error::Argument(format!(
+            "{} frames do not fit in a Java array: pass shorter audio",
+            data.len() / VOCAB_SIZE
+        )));
+    }
+    let array = env.new_float_array(data.len())?;
+    array.set_region(env, 0, &data)?;
+    Ok(array)
+}
+
 /// `long nativeLoad(String weights, String tokenizer, int device, float maxPieceSeconds)`.
 ///
 /// `tokenizer` may be null for the bundled one; `maxPieceSeconds <= 0` feeds whole inputs.
@@ -217,11 +274,7 @@ pub extern "system" fn Java_io_github_rustedbytes_conmamba_ConMamba_nativeTransc
     unowned_env
         .with_env(|env| -> Result<JString<'local>> {
             let transcriber = from_handle(handle)?;
-            if samples.is_null() {
-                return Err(Error::Argument("samples is null".into()));
-            }
-            let mut buf = vec![0.0f32; samples.len(env)?];
-            samples.get_region(env, 0, &mut buf)?;
+            let buf = read_float_samples(env, &samples)?;
             let transcript = transcriber.transcribe(&buf)?;
             transcript_to_java(env, &transcript, json)
         })
@@ -244,14 +297,76 @@ pub extern "system" fn Java_io_github_rustedbytes_conmamba_ConMamba_nativeTransc
     unowned_env
         .with_env(|env| -> Result<JString<'local>> {
             let transcriber = from_handle(handle)?;
-            if samples.is_null() {
-                return Err(Error::Argument("samples is null".into()));
-            }
-            let mut pcm = vec![0i16; samples.len(env)?];
-            samples.get_region(env, 0, &mut pcm)?;
-            let buf: Vec<f32> = pcm.iter().map(|&s| f32::from(s) / 32768.0).collect();
+            let buf = read_pcm16_samples(env, &samples)?;
             let transcript = transcriber.transcribe(&buf)?;
             transcript_to_java(env, &transcript, json)
+        })
+        .resolve::<ThrowConMambaException>()
+}
+
+/// `float[] nativeLogProbsFloat(long handle, float[] samples)`: CTC log-probabilities
+/// (natural log) of 16 kHz float samples, `VOCAB_SIZE` values per 40 ms frame.
+#[allow(unsafe_code, reason = "exported JNI symbol")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_rustedbytes_conmamba_ConMamba_nativeLogProbsFloat<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JFloatArray<'local>,
+) -> JFloatArray<'local> {
+    unowned_env
+        .with_env(|env| -> Result<JFloatArray<'local>> {
+            let transcriber = from_handle(handle)?;
+            let buf = read_float_samples(env, &samples)?;
+            log_probs_to_java(env, transcriber, &buf)
+        })
+        .resolve::<ThrowConMambaException>()
+}
+
+/// `float[] nativeLogProbsPcm16(long handle, short[] samples)`: like
+/// `nativeLogProbsFloat`, for 16 kHz 16-bit PCM.
+#[allow(unsafe_code, reason = "exported JNI symbol")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_rustedbytes_conmamba_ConMamba_nativeLogProbsPcm16<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    samples: JShortArray<'local>,
+) -> JFloatArray<'local> {
+    unowned_env
+        .with_env(|env| -> Result<JFloatArray<'local>> {
+            let transcriber = from_handle(handle)?;
+            let buf = read_pcm16_samples(env, &samples)?;
+            log_probs_to_java(env, transcriber, &buf)
+        })
+        .resolve::<ThrowConMambaException>()
+}
+
+/// `String[] nativeLabels(long handle)`: the name of every output class, in id order: the
+/// tokenizer's SentencePiece pieces as stored (`<pad>` is the CTC blank, `▁` marks the start
+/// of a word), then the language tags `<uk>`, `<ru>`, `<en>`.
+#[allow(unsafe_code, reason = "exported JNI symbol")]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_rustedbytes_conmamba_ConMamba_nativeLabels<'local>(
+    mut unowned_env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) -> JObjectArray<'local, JString<'local>> {
+    unowned_env
+        .with_env(|env| -> Result<JObjectArray<'local, JString<'local>>> {
+            let tokenizer = from_handle(handle)?.tokenizer();
+            let labels: Vec<String> = (0..tokenizer.len())
+                .map(|id| tokenizer.piece(id).unwrap_or_default().to_owned())
+                .chain(Language::ALL.iter().map(|l| format!("<{l}>")))
+                .collect();
+            let array = JObjectArray::<JString<'_>>::new(env, labels.len(), JString::null())?;
+            for (i, label) in labels.iter().enumerate() {
+                let s = env.new_string(label)?;
+                array.set_element(env, i, &s)?;
+                // 1804 strings: free each local reference instead of filling the table.
+                env.delete_local_ref(s);
+            }
+            Ok(array)
         })
         .resolve::<ThrowConMambaException>()
 }
