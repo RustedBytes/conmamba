@@ -26,6 +26,15 @@ public final class ConMamba implements AutoCloseable {
     /** Sample rate the model expects, in Hz. */
     public static final int SAMPLE_RATE = 16000;
 
+    /** Output classes per frame: the length of {@link #labels()} and of a row of {@link #logProbs}. */
+    public static final int VOCAB_SIZE = 1804;
+
+    /** Index of the CTC blank ({@code <pad>}) in {@link #labels()}. */
+    public static final int BLANK_INDEX = 0;
+
+    /** Duration of one output frame, in seconds. */
+    public static final float FRAME_SECONDS = 0.04f;
+
     static {
         System.loadLibrary("conmamba_jni");
     }
@@ -85,6 +94,35 @@ public final class ConMamba implements AutoCloseable {
         return nativeTranscribePcm16(live(), samples, true);
     }
 
+    /**
+     * The model's raw CTC output for 16 kHz float samples, for a beam search with a language
+     * model (e.g. KenLM): {@link #VOCAB_SIZE} natural-log probabilities per 40 ms frame,
+     * row-major ({@code frame0_label0, frame0_label1, ..., frame1_label0, ...}), in the
+     * order of {@link #labels()}. The number of frames is {@code result.length / VOCAB_SIZE}.
+     *
+     * <p>Long recordings are cut into the same pieces as for {@link #transcribe(float[])} and
+     * their frames are concatenated. The array takes about 180 KB per second of audio.
+     */
+    public synchronized float[] logProbs(float[] samples) {
+        return nativeLogProbsFloat(live(), samples);
+    }
+
+    /** Like {@link #logProbs(float[])}, for 16 kHz 16-bit PCM. */
+    public synchronized float[] logProbs(short[] samples) {
+        return nativeLogProbsPcm16(live(), samples);
+    }
+
+    /**
+     * Names of the {@link #VOCAB_SIZE} output classes, in the order of {@link #logProbs}:
+     * the SentencePiece pieces as the tokenizer stores them ({@code "<pad>"} at
+     * {@link #BLANK_INDEX} is the CTC blank; {@code ▁} (U+2581) at the start of a
+     * piece marks the start of a word), then the language tags {@code "<uk>"},
+     * {@code "<ru>"}, {@code "<en>"}.
+     */
+    public synchronized String[] labels() {
+        return nativeLabels(live());
+    }
+
     /** Frees the native model. Further calls throw {@link ConMambaException}. */
     @Override
     public synchronized void close() {
@@ -108,6 +146,12 @@ public final class ConMamba implements AutoCloseable {
     private static native String nativeTranscribeFloat(long handle, float[] samples, boolean json);
 
     private static native String nativeTranscribePcm16(long handle, short[] samples, boolean json);
+
+    private static native float[] nativeLogProbsFloat(long handle, float[] samples);
+
+    private static native float[] nativeLogProbsPcm16(long handle, short[] samples);
+
+    private static native String[] nativeLabels(long handle);
 
     private static native boolean nativeHasDevice(int device);
 }

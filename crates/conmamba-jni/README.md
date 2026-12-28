@@ -54,3 +54,17 @@ try (ConMamba model = ConMamba.load(new File(context.getFilesDir(), "conmamba.bp
   longer than `maxPieceSeconds` (default 30) are cut at quiet points; `0` feeds whole inputs.
 - Errors (missing file, too-short audio, a device not built in) throw `ConMambaException`.
 - Calls on one instance run one at a time; `close()` frees the native model.
+
+### Raw CTC output (for a language model)
+
+```java
+float[] logProbs = model.logProbs(pcm16);  // ConMamba.VOCAB_SIZE (1804) natural logs per 40 ms frame
+String[] labels = model.labels();          // "<pad>" (blank, index 0), SentencePiece pieces, "<uk>", "<ru>", "<en>"
+int frames = logProbs.length / labels.length;
+```
+
+`logProbs` is row-major (`frame0_label0, frame0_label1, ..., frame1_label0, ...`), in the order of `labels`, for a
+CTC beam search with a language model such as KenLM. Long recordings are cut into the same pieces as for `transcribe`
+and their frames are concatenated; the array takes about 180 KB per second of audio. The labels are SentencePiece
+pieces, not letters: `▁` (U+2581) at the start of a piece starts a new word, so the decoder must treat it as a word
+boundary.
