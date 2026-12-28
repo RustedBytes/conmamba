@@ -8,7 +8,7 @@
 
 #![cfg(all(feature = "flex", feature = "wav", feature = "embedded-tokenizer"))]
 
-use conmamba::{ConMamba, Device, Error, MIN_SAMPLES, Tokenizer, Transcriber, VOCAB_SIZE};
+use conmamba::{ConMamba, Device, Error, MIN_SAMPLES, Tokenizer, Transcriber, VOCAB_SIZE, Variant};
 
 fn transcriber() -> Transcriber {
     let weights = std::env::var("CONMAMBA_WEIGHTS").expect("set CONMAMBA_WEIGHTS to conmamba.bpk");
@@ -48,6 +48,18 @@ fn transcribes_speech() {
             .iter()
             .all(|s| s.start <= s.end && s.end <= transcript.duration + 0.05)
     );
+}
+
+#[test]
+#[ignore = "needs CONMAMBA_WEIGHTS"]
+fn reads_the_variant_from_the_header() {
+    let weights = std::env::var("CONMAMBA_WEIGHTS").expect("set CONMAMBA_WEIGHTS to conmamba.bpk");
+    let variant = Variant::from_file(&weights).unwrap();
+    assert_eq!(transcriber().model().variant(), variant);
+    assert!(matches!(
+        Variant::from_file("no/such/conmamba.bpk"),
+        Err(Error::Io { .. })
+    ));
 }
 
 #[test]
