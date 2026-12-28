@@ -60,10 +60,18 @@ Samples from elsewhere (a microphone, a decoder) go to `Transcriber::transcribe(
 
 ### Weights
 
-The network code ships with the crate. The weights (`conmamba.bpk`, 430 MB, float32) are a separate download from
-[Yehor/conmamba-uk-107m-long-burn](https://huggingface.co/Yehor/conmamba-uk-107m-long-burn). They must come from
-the same conversion as the crate's code: `ConMamba::from_file` checks every tensor and rejects anything else. To
-ship them inside your binary, use `ConMamba::from_bytes`.
+The network code ships with the crate, for two models; the weights (`conmamba.bpk`, float32) are a separate
+download. `ConMamba::from_file` reads which model a file holds (`ConMamba::variant`, or `Variant::from_file`
+without loading it):
+
+| `Variant` | Model | Weights |
+|---|---|---|
+| `M107` | [ConMamba-uk-107M-long](https://huggingface.co/Yehor/conmamba-uk-107m-long), width 768 | [Yehor/conmamba-uk-107m-long-burn](https://huggingface.co/Yehor/conmamba-uk-107m-long-burn), 430 MB |
+| `M37` | [ConMamba-uk-37M + radiofree](https://huggingface.co/Yehor/conmamba-uk-37m-radiofree) version 3, width 448 | [Yehor/conmamba-uk-37m-radiofree-burn](https://huggingface.co/Yehor/conmamba-uk-37m-radiofree-burn), 148 MB |
+
+Both share the tokenizer, the language tags and the 40 ms frames. The weights must come from the same conversion as
+the crate's code: `ConMamba::from_file` checks every tensor and rejects anything else. To ship them inside your
+binary, use `ConMamba::from_bytes`.
 
 ### Long recordings
 

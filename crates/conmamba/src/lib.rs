@@ -1,13 +1,14 @@
 //! Ukrainian, Russian and English speech recognition with
-//! [ConMamba-uk-107M-long](https://huggingface.co/Yehor/conmamba-uk-107m-long) in pure Rust,
-//! on any [Burn](https://burn.dev) backend.
+//! [ConMamba-uk-107M-long](https://huggingface.co/Yehor/conmamba-uk-107m-long) or
+//! [ConMamba-uk-37M + radiofree](https://huggingface.co/Yehor/conmamba-uk-37m-radiofree)
+//! ([`Variant`]) in pure Rust, on any [Burn](https://burn.dev) backend.
 //!
 //! The model is a CTC recogniser: Conformer blocks whose self-attention is replaced by a
-//! bidirectional Attentive Mamba mixer, 107M parameters. It writes case and punctuation and
+//! bidirectional Attentive Mamba mixer, 107M or 37M parameters. It writes case and punctuation and
 //! marks the language of each run of speech with a tag, so it also handles code-switching.
 //!
 //! The network code is generated from the ONNX export by `conmamba-convert` and ships
-//! with this crate; the weights (`conmamba.bpk`, 430 MB) are loaded at run time. The weights
+//! with this crate; the weights (`conmamba.bpk`, 430 or 148 MB) are loaded at run time. The weights
 //! are licensed for research use only (see the
 //! [model card](https://huggingface.co/Yehor/conmamba-uk-107m-long)); this crate's code is
 //! Apache-2.0.
@@ -65,7 +66,7 @@ mod transcriber;
 pub use ctc::Segment;
 pub use error::{Error, Result};
 pub use language::{Language, UnknownLanguage};
-pub use model::{ConMamba, LogProbs};
+pub use model::{ConMamba, LogProbs, Variant};
 pub use tokenizer::Tokenizer;
 pub use transcriber::{Transcriber, Transcript};
 
