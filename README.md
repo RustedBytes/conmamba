@@ -78,7 +78,7 @@ language tag. All options are in the
 
 ```toml
 [dependencies]
-conmamba = "0.3"
+conmamba = "0.4"
 ```
 
 ```rust
@@ -291,7 +291,7 @@ If you use this software in research, please cite it:
   author  = {Smoliakov, Yehor},
   title   = {conmamba: Ukrainian, Russian and English speech recognition in pure Rust},
   year    = {2026},
-  version = {0.3.0},
+  version = {0.4.0},
   url     = {https://github.com/RustedBytes/conmamba},
   license = {Apache-2.0}
 }
